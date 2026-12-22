@@ -1,0 +1,70 @@
+# Changelog
+
+What changed in Chronos, newest first. `main` deploys continuously, so entries are grouped by day
+rather than by version. The detail of each change is in its commit and in the
+[documentation](docs/README.md); what comes next is in the [roadmap](docs/ROADMAP.md).
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Add your line under *Unreleased* in
+the same pull request as the change.
+
+## Unreleased
+
+### Added
+- **[Website](https://tironiluca.github.io/Chronos/), [demo](https://tironiluca.github.io/Chronos/demo/)
+  and [API reference](https://tironiluca.github.io/Chronos/api/)** on GitHub Pages. The demo is the real
+  frontend on an invented company, with no server behind it ([demo.md](docs/demo.md)).
+- The OpenAPI document describes each endpoint's real responses and which ones need a token or a role,
+  and a test keeps the committed copy current.
+- Topic pages under `docs/`, a contribution guide, security policy, issue forms, weekly dependency
+  updates, and checks for vulnerable packages, secrets and broken links. `IMPLEMENTATION_PLAN.md` is now the [roadmap](docs/ROADMAP.md), the
+  [architecture](docs/ARCHITECTURE.md) and the [gotchas](docs/development.md#gotchas).
+- A favicon.
+
+## 2026-12-22
+
+### Security
+- An Approver or Admin could approve, reject or cancel another organization's leave request by its id.
+- `GET /api/leave-requests` gave every employee the whole organization's requests. Employees now get
+  their own only.
+- Dependencies updated within their major versions; no known vulnerabilities in what ships.
+
+### Changed
+- The leave page shows who is asking and only the actions the signed-in person may take.
+- An expired session logs out instead of leaving a page that no longer loads.
+
+### Fixed
+- A failed load no longer crashes the page.
+- Registering into an organization that doesn't exist, reusing a project code or leaving out the
+  password is a `400` with the reason, not a server error.
+- "Today" is the local date, also just after midnight.
+- The login page no longer blames the password when the API is down.
+
+## 2026-11-09
+
+### Changed
+- New look: sidebar on desktop, tab bar on phones, light and dark theme.
+- The boards page opens on the first board, and Gantt tasks are listed by start date.
+
+## 2026-11-07
+
+### Added
+- Editing on the Gantt chart and in the task list: dates, progress and dependencies.
+- Moving Kanban cards between columns, by dragging or from a list.
+- Deployment on Vercel and Supabase ([deployment.md](docs/deployment.md)), with `GET /api/health`.
+
+## 2026-11-06
+
+### Added
+- Projects list, project load by week, and links between boards, cards and tasks.
+- Assignee pickers from a directory of the organization's people.
+
+## 2026-09-28
+
+### Added
+- Departments, Kanban boards and the availability page.
+
+## 2026-09-27
+
+### Added
+- First version: projects with a Gantt chart, leave requests with approval, accounts with roles, and
+  SQLite, SQL Server and PostgreSQL behind one setting.

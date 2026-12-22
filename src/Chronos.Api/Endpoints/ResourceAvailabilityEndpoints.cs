@@ -2,6 +2,7 @@ using System.Security.Claims;
 using MediatR;
 using Chronos.Api.Security;
 using Chronos.Application.Resources.Queries.GetResourceAvailability;
+using Chronos.Application.Resources;
 
 namespace Chronos.Api.Endpoints;
 
@@ -19,6 +20,6 @@ public static class ResourceAvailabilityEndpoints
             var query = new GetResourceAvailabilityQuery(user.GetOrganizationId(), departmentId, projectId, from, to);
             var result = await sender.Send(query);
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        });
+        }).ReturnsOk<IReadOnlyList<ResourceAvailabilityDto>>();
     }
 }

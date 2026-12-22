@@ -6,7 +6,7 @@ import { ProjectPickerComponent } from '../projects/project-picker.component';
 import { errorMessage } from '../../shared/http-error';
 
 // Routed at /boards (see app.routes.ts), behind authGuard. Boards may stand alone
-// (Board.ProjectId optional, per the resource-availability epic's settled design), so the
+// (Board.ProjectId optional, see docs/ARCHITECTURE.md), so the
 // project picker defaults to "no linked project". ?boardId= preselects a board -- that's how the
 // Gantt page's "Linked Kanban boards" list deep-links here.
 @Component({

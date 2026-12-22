@@ -4,9 +4,10 @@ Chronos is an open-source project with no paid support. Here is where to go.
 
 | You want to… | Go to |
 |---|---|
-| Set it up | [README](README.md#running-locally) |
-| Know how a feature works | the [README](README.md), which has a section for each one |
-| Know what is planned, or what is known not to work | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Try it | the [demo](https://tironiluca.github.io/Chronos/demo/) |
+| Set it up or deploy it | [README](README.md#quick-start), then [development](docs/development.md) and [deployment](docs/deployment.md) |
+| Know how a feature works | [docs/features.md](docs/features.md) |
+| Know what is planned, or what is known not to work | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Report something that does not work | a [bug report](https://github.com/tironiluca/Chronos/issues/new?template=bug_report.yml) |
 | Ask for something it does not do | a [feature request](https://github.com/tironiluca/Chronos/issues/new?template=feature_request.yml) |
 | Ask a question the docs do not answer | [Discussions](https://github.com/tironiluca/Chronos/discussions), *Q&A* |

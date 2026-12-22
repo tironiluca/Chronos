@@ -6,6 +6,14 @@ on:
   pull_request:
     branches: [main]
 
+# One run per branch: a new push makes the previous one pointless.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
 jobs:
   backend:
     name: Backend (${{ matrix.provider }})
@@ -68,3 +76,16 @@ jobs:
       # Jest compiles templates without type-checking them; only the production build does.
       - name: Production build
         run: npm run build
+
+  docs-links:
+    # Every relative link and #anchor in the Markdown files resolves (external links are not fetched).
+    name: Markdown links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - run: node .github/scripts/check-links.mjs

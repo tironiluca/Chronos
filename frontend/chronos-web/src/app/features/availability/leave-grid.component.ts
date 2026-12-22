@@ -49,8 +49,7 @@ function leaveDaysFor(entry: ResourceAvailabilityDto, columns: DayColumn[]): Set
 }
 
 // Renders the shared vacation calendar as an employee x day grid for a single month, so
-// overlapping leave across people is visible at a glance (see IMPLEMENTATION_PLAN.md's
-// "employee x day grid" story). Paginated one month at a time by the parent page, not here.
+// overlapping leave across people is visible at a glance (see docs/ARCHITECTURE.md). Paginated one month at a time by the parent page, not here.
 @Component({
   selector: 'chronos-leave-grid',
   template: `

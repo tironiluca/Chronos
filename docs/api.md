@@ -1,0 +1,176 @@
+# API and pages
+
+What each part of the API does, the rules it enforces and the page that uses it. For the exact shape
+of every request and response, see the [API reference](https://tironiluca.github.io/Chronos/api/),
+rendered from [openapi.json](openapi.json). Locally, the API serves the same document at
+`/openapi/v1.json` in Development.
+
+Everywhere below: the organization and the acting user come from the token, never from the request;
+an id that belongs to another organization is answered exactly like one that doesn't exist; and a
+rejected request is a `400` whose body is the reason as a plain string.
+
+## Accounts and access
+
+`POST /api/organizations` (body `{ "name", "code" }`, open/unauthenticated) creates an
+`Organization` — someone has to be able to stand up the first one before anyone can self-register
+a user into it. Like `/api/auth/register`, it's intentionally open with no invite/verification
+step; fine for local dev, not for a real deployment (see [Known issues](ROADMAP.md#known-issues)).
+
+JWT bearer tokens, issued by `POST /api/auth/login`. `POST /api/auth/register` self-registers
+into an existing `OrganizationId` (passed as a string and parsed explicitly in `AuthEndpoints.cs`;
+a malformed GUID and an organization that doesn't exist are both a clean `400`) as an `Employee`
+(the only role self-registration can create). `GET /api/users?email=<email>` (`AdminOnly`) resolves
+an email to that user's id/role/department within the caller's own org — the id the endpoints
+below need, without direct DB access. `PATCH /api/users/{id}/role` (`AdminOnly` policy,
+body `{ "role": "Approver" }`) promotes/demotes a user within the caller's own organization — see
+`PromoteUserRoleCommandHandler`; it's currently the only path to an Approver/Admin account besides
+direct DB writes, which is also how an organization gets its first Admin. Passwords are hashed with PBKDF2-SHA256 (`Pbkdf2PasswordHasher`, BCL only, no
+extra dependency).
+
+`GET /api/users/me/rights` returns the caller's granular permission codes, resolved from a
+`Right`/`RoleRight` mapping table (`Chronos.Domain.Users`) seeded per `UserRole`
+(Employee/Approver/Admin) via migration. This is additive alongside the existing role enum, not a
+replacement — `User.Role`, role promotion, and JWT role claims are unaffected.
+
+`POST /api/auth/change-password` (authenticated) rotates a user's password: it blocks reuse of the
+last 5 passwords via a `PasswordHistory` table (one row per superseded hash) and records the new
+supersession on each change.
+
+`POST /api/departments` (`AdminOnly`, scoped to the caller's own org) creates a `Department`
+(optionally nested under another via `ParentDepartmentId`); `GET /api/departments` lists the
+caller's org's departments and is open to any authenticated user (not Admin-only — needed to
+populate department pickers). `PATCH /api/users/{id}/department` (`AdminOnly`) assigns or
+unassigns (`null`) a user's department, same cross-org scoping as role promotion.
+
+The token carries `NameIdentifier` (user id), `Role`, and a custom `org` claim (organization id).
+`Chronos.Api.Security.ClaimsPrincipalExtensions` reads these back out. Every endpoint derives
+`OrganizationId`/requester/approver identity from the token, never from the request body — a
+client cannot act as another user or write into another organization by supplying a different id
+in the payload. `/approve` and `/reject` additionally require the `ApproverOrAdmin` policy;
+`/cancel` allows the original requester or an Admin (checked in `CancelLeaveRequestCommandHandler`,
+not just at the endpoint).
+
+`Jwt:SigningKey` is **not** in `appsettings.json` — only `appsettings.Development.json` carries a
+fixed, non-secret dev/test value. Any other environment must supply it out-of-band (`dotnet
+user-secrets set Jwt:SigningKey <value>` locally, a `Jwt__SigningKey` environment variable or Key
+Vault reference in real deployments); `Program.cs` fails fast at startup if it's missing.
+
+The [roadmap](ROADMAP.md) lists the known gaps (refresh tokens, open registration, cross-org
+visibility).
+
+Frontend: `AuthService` holds the session as a signal (persisted to `localStorage`), `authInterceptor`
+attaches the bearer token to every request except `/api/auth/*`, `authGuard` protects routes.
+`LoginComponent` is routed at `/login`. When the API answers `401` to a request that carried the
+token, the interceptor logs the user out: there is no refresh flow, so an expired token means
+logging in again.
+
+All GETs in `core/api` go through `apiResource` (`core/api/api-resource.ts`), not `httpResource`
+directly, because `httpResource`'s `value()` throws after a failed request and takes the page with
+it. Text for failed writes comes from `errorMessage(err, fallback)` (`shared/http-error.ts`).
+
+## Projects and Gantt
+
+`POST /api/projects` creates a `Project` (`OrganizationId` from the token) — no extra authorization
+policy today, any authenticated user in the org can create one. Codes are stored upper-case and
+are unique within an organization; reusing one is a `400`. `GET /api/projects` lists the
+caller's org's projects and `GET /api/projects/{id}` returns one; both return `ProjectDto` with its
+tasks inlined (each `GanttTaskDto` carries `Dependencies`, the predecessor task ids).
+`POST /api/projects/{id}/tasks`
+adds a `GanttTask` to it; `GET /api/projects/{id}/tasks` lists them; `PATCH
+/api/projects/{id}/tasks/{taskId}/assignee` (body `{ "userId": <guid-or-null> }`) assigns/unassigns
+a task. All three are
+scoped to the caller's own org via the project (and, for assignment, the target user too) — same
+not-found-for-both-cases pattern as role promotion. See `ProjectRepository.TrackNewTask` for a
+non-obvious EF Core gotcha this surfaced: adding a task to a `Project` reloaded from the DB (not
+just constructed) needs its entry explicitly marked `Added`, or EF's change tracker mistakes the
+new owned entity for an existing one and the save fails.
+
+Editing tasks (same scoping, `204`/`400`):
+- `PATCH /api/projects/{id}/tasks/{taskId}/schedule` — `{ "startDate", "endDate" }` (end inclusive, `>=` start).
+- `PATCH /api/projects/{id}/tasks/{taskId}/progress` — `{ "progressPercent": 0..100 }`.
+- `POST /api/projects/{id}/tasks/{taskId}/dependencies` — `{ "predecessorTaskId", "type"?, "lagDays"? }`
+  (`type` = `FinishToStart` (default) / `StartToStart` / `FinishToFinish` / `StartToFinish`,
+  `lagDays` -365..365, negative = lead). Rejected if the predecessor isn't in the same project, is
+  the task itself, is already a predecessor, or the edge would close a cycle (checked by
+  `Project.AddTaskDependency` over the whole task graph).
+- `DELETE /api/projects/{id}/tasks/{taskId}/dependencies/{predecessorTaskId}`.
+
+Dependencies are informational: rescheduling doesn't enforce them server-side.
+
+Frontend: `/projects` (list + create, links to each Gantt page), `/projects/:projectId/gantt`
+(`ProjectGanttPageComponent`: loads the project, adds tasks, renders `GanttChartComponent`, lists
+linked Kanban boards; one `GanttTaskEditorComponent` per task for assignee, dates, progress and
+dependencies — the predecessor picker hides tasks that would close a cycle). Dragging/resizing a
+bar or its progress handle on the chart saves too (`IGanttRenderer` handlers → chart outputs →
+the same PATCH endpoints); Frappe also drags a bar's dependents, and each moved bar is saved. A
+rejected edit reloads the project so the chart snaps back to the server's dates), and `/project-load` (project × ISO-week grid, one quarter at a time, cell =
+number of tasks overlapping that week, optional project-subset filter; bucketing is client-side
+from `GET /api/projects`).
+
+## Kanban boards
+
+`Board` is a standalone aggregate (`OwnsMany` `KanbanColumn`, itself `OwnsMany` `KanbanCard`) —
+same owned-collection modelling as `Project`/`GanttTask`, one level deeper. `POST /api/boards`
+creates a board (`ProjectId` optional — a board doesn't need to be linked to a Gantt project),
+seeded with the standard Kanban model (`To Do`/`In Progress`/`Done` columns, in that order) rather
+than starting empty — see `CreateBoardCommandHandler`;
+`GET /api/boards` lists the caller's org's boards by name; `GET /api/boards/{id}` returns one board with
+its columns and cards. `POST /api/boards/{id}/columns` adds a column; `POST
+/api/boards/{id}/columns/{columnId}/cards` adds a card to it (`GanttTaskId` optional, an
+unvalidated plain cross-reference like `GanttTask.ParentTaskId` — mirroring a Kanban card against
+its originating Gantt task without duplicating schedule data); `PATCH
+/api/boards/{id}/columns/{columnId}/cards/{cardId}/assignee` (body `{ "userId": <guid-or-null> }`)
+assigns/unassigns a card, same pattern as task assignment; `PATCH
+/api/boards/{id}/columns/{columnId}/cards/{cardId}/column` (body `{ "targetColumnId": <guid> }`)
+moves a card to another column of the same board (appended — cards have no in-column order yet),
+via `Board.MoveCard`. No extra authorization policy beyond
+authentication, same as Project/GanttTask. `BoardRepository.TrackNewColumn`/`TrackNewCard` apply
+the same explicit-`Added`-marking fix as `ProjectRepository.TrackNewTask`, needed at both owned
+levels here.
+
+Frontend: `/boards` (`KanbanBoardsPageComponent` + `KanbanBoardComponent`). Cards are assigned via
+an assignee picker over `GET /api/users/directory` (any org member; id/display name/department only —
+email/role lookup via `GET /api/users?email=` stays `AdminOnly`). A board can be linked
+to a project when created; a linked board links to that project's Gantt page, and new cards on it
+can be linked to one of the project's tasks (shown on the card). The page opens on the first board;
+`/boards?boardId=<id>` preselects another — the Gantt page's "Linked Kanban boards" list uses it. Cards move between columns by
+drag-and-drop (native HTML5) or a "Move to…" select on each card (keyboard-accessible).
+
+## Leave
+
+`POST /api/leave-requests` (create, Pending; body is just `{ type, startDate, endDate }` — the
+server fills in organization/requester from the token) → `POST /api/leave-requests/{id}/approve`
+(`ApproverOrAdmin` only), `/reject` (`ApproverOrAdmin`, body `{ reason }`), or `/cancel`
+(requester or Admin). All three only reach requests in the caller's own organization; any other id
+is "not found". `GET /api/leave-requests` lists the whole organization for an Approver/Admin and
+only their own requests for everyone else, latest first: pending, sick and rejected leave isn't
+colleagues' business, and approved leave is shared through `/availability`. Domain
+invariants (only a Pending request can be approved/rejected/cancelled) are enforced on
+`LeaveRequest` itself and surfaced as `400` rather than a `500` — see
+`ApproveLeaveRequestCommandHandler` for the try/catch-and-translate pattern reused by Reject/Cancel.
+
+Frontend: `LeaveRequestFormComponent` + `LeaveRequestListComponent` (on Pending items,
+approve/reject for Approvers/Admins and cancel for the requester or an Admin), composed by `LeaveRequestsPageComponent`, routed at `/leave` behind `authGuard`.
+Neither component takes an identity input — both rely on the JWT via `authInterceptor`.
+
+## Resource availability
+
+`GET /api/resources/availability?from=<date>&to=<date>&departmentId=<guid>&projectId=<guid>`
+(`departmentId`/`projectId` optional) is one read over the whole organization:
+for every in-scope user, it returns approved leave, assigned Gantt tasks, and assigned
+Kanban cards that overlap `[from, to]`. No extra authorization policy beyond authentication, same
+as the Boards/Departments list endpoints.
+
+`departmentId` is inclusive of descendants (a nested department's sub-departments' users are
+included too), resolved in memory from `GET /api/departments`' flat list rather than a recursive
+query. `projectId`, if given, narrows which tasks/boards are considered (that project's tasks;
+boards linked to it via `Board.ProjectId`) but never narrows the leave side, since leave isn't
+project-scoped. Only `Approved` leave is ever included — pending stays private, matching the
+existing `/api/leave-requests` visibility rules. Kanban cards have no schedule of their own, so
+they're included whenever assigned, regardless of `from`/`to`. See
+[Resource availability](ARCHITECTURE.md#resource-availability) for the decisions behind it.
+
+Frontend: `/availability` renders approved leave as an employee × day grid for one month
+(prev/next), filterable by department and project. Because the project filter never narrows leave
+server-side, the page applies it to rows instead: with a project selected, only people with tasks
+or cards assigned in that project are shown.

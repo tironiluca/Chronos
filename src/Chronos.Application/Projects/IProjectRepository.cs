@@ -9,7 +9,7 @@ public interface IProjectRepository
     Task<IReadOnlyList<Project>> GetByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     // Same as GetByOrganizationAsync but eager-loads each Project's Tasks -- used by the
-    // resource-availability query (see IMPLEMENTATION_PLAN.md), which needs every task across every
+    // resource-availability query (see docs/ARCHITECTURE.md), which needs every task across every
     // project in the organization, not just one project's.
     Task<IReadOnlyList<Project>> GetDetailedByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
 

@@ -8,7 +8,7 @@ public interface IBoardRepository
     Task<IReadOnlyList<Board>> GetByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     // Same as GetByOrganizationAsync but eager-loads each Board's Columns/Cards -- used by the
-    // resource-availability query (see IMPLEMENTATION_PLAN.md), which needs every card across every
+    // resource-availability query (see docs/ARCHITECTURE.md), which needs every card across every
     // board in the organization, not just one board's.
     Task<IReadOnlyList<Board>> GetDetailedByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
 

@@ -11,6 +11,7 @@ using Chronos.Application.Projects.Commands.UpdateGanttTaskProgress;
 using Chronos.Application.Projects.Queries.GetProjectById;
 using Chronos.Application.Projects.Queries.GetProjectsByOrganization;
 using Chronos.Application.Projects.Queries.GetTasksByProject;
+using Chronos.Application.Projects;
 using Chronos.Domain.Projects;
 
 namespace Chronos.Api.Endpoints;
@@ -30,7 +31,7 @@ public static class ProjectEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/projects/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
-        });
+        }).ReturnsCreated();
 
         // Any authenticated org member may list/read projects -- same as GET /api/boards and
         // GET /api/departments. Each project carries its tasks inline (see ProjectDto).
@@ -38,13 +39,13 @@ public static class ProjectEndpoints
         {
             var result = await sender.Send(new GetProjectsByOrganizationQuery(user.GetOrganizationId()));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        });
+        }).ReturnsOk<IReadOnlyList<ProjectDto>>();
 
         group.MapGet("/{projectId:guid}", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
         {
             var result = await sender.Send(new GetProjectByIdQuery(user.GetOrganizationId(), projectId));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        });
+        }).ReturnsOk<ProjectDto>();
 
         // No extra policy beyond authentication, same as project creation above -- this codebase
         // doesn't yet restrict project/task management to a specific role.
@@ -56,20 +57,20 @@ public static class ProjectEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/projects/{projectId}/tasks/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
-        });
+        }).ReturnsCreated();
 
         group.MapGet("/{projectId:guid}/tasks", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
         {
             var result = await sender.Send(new GetTasksByProjectQuery(user.GetOrganizationId(), projectId));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        });
+        }).ReturnsOk<IReadOnlyList<GanttTaskDto>>();
 
         group.MapPatch("/{projectId:guid}/tasks/{taskId:guid}/assignee", async (
             Guid projectId, Guid taskId, AssignGanttTaskUserBody body, ClaimsPrincipal user, ISender sender) =>
         {
             var result = await sender.Send(new AssignGanttTaskUserCommand(user.GetOrganizationId(), projectId, taskId, body.UserId));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
-        });
+        }).ReturnsNoContent();
 
         // Edit endpoints -- same scoping/policy as the assignee PATCH above.
         group.MapPatch("/{projectId:guid}/tasks/{taskId:guid}/schedule", async (
@@ -78,7 +79,7 @@ public static class ProjectEndpoints
             var result = await sender.Send(new RescheduleGanttTaskCommand(
                 user.GetOrganizationId(), projectId, taskId, body.StartDate, body.EndDate));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
-        });
+        }).ReturnsNoContent();
 
         group.MapPatch("/{projectId:guid}/tasks/{taskId:guid}/progress", async (
             Guid projectId, Guid taskId, UpdateGanttTaskProgressBody body, ClaimsPrincipal user, ISender sender) =>
@@ -86,7 +87,7 @@ public static class ProjectEndpoints
             var result = await sender.Send(new UpdateGanttTaskProgressCommand(
                 user.GetOrganizationId(), projectId, taskId, body.ProgressPercent));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
-        });
+        }).ReturnsNoContent();
 
         // A dependency is identified by its predecessor (at most one edge per predecessor per
         // task -- see GanttTask.AddDependency), so it needs no id of its own in the URL.
@@ -98,7 +99,7 @@ public static class ProjectEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/projects/{projectId}/tasks/{taskId}/dependencies/{body.PredecessorTaskId}", body.PredecessorTaskId)
                 : Results.BadRequest(result.Error);
-        });
+        }).ReturnsCreated();
 
         group.MapDelete("/{projectId:guid}/tasks/{taskId:guid}/dependencies/{predecessorTaskId:guid}", async (
             Guid projectId, Guid taskId, Guid predecessorTaskId, ClaimsPrincipal user, ISender sender) =>
@@ -106,7 +107,7 @@ public static class ProjectEndpoints
             var result = await sender.Send(new RemoveGanttTaskDependencyCommand(
                 user.GetOrganizationId(), projectId, taskId, predecessorTaskId));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
-        });
+        }).ReturnsNoContent();
     }
 
     public record CreateProjectBody(string Name, string Code, DateOnly StartDate);

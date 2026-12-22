@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronos: projects, boards and leave for a group of companies</title>
+<meta name="description" content="Gantt charts, Kanban boards and leave approvals in one open-source web app, with one page that shows who is available. .NET 10, Angular 22. MIT licensed.">
+<meta property="og:title" content="Chronos">
+<meta property="og:description" content="Gantt charts, Kanban boards and leave approvals in one open-source web app.">
+<meta property="og:image" content="https://tironiluca.github.io/Chronos/screenshots/gantt.png">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f7fb,#0b0d14);--surface:light-dark(#fff,#131722);--ink:light-dark(#111827,#e7e9f0);--mute:light-dark(#5b6475,#98a0b3);--line:light-dark(#e3e6ee,#262c3c);--accent:light-dark(#4f46e5,#818cf8);--on-accent:light-dark(#fff,#0b0d14)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif}
+.in{max-width:1120px;margin:0 auto;padding:0 max(4vw,16px)}
+header .in{display:flex;align-items:center;gap:10px;padding-top:22px;font-weight:700}
+header nav{margin-left:auto;display:flex;gap:20px;font-weight:500;font-size:15px}
+section{padding:clamp(32px,5vw,64px) 0}
+section+section{border-top:1px solid var(--line)}
+h1,h2,h3{line-height:1.15;letter-spacing:-.02em;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,58px);max-width:17ch}
+h2{font-size:clamp(23px,2.6vw,30px);margin-bottom:24px}
+h3{font-size:18px;margin-bottom:6px;letter-spacing:-.01em}
+p{margin:0}
+a{color:var(--accent);text-underline-offset:3px}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:4px}
+.lead{font-size:clamp(18px,1.8vw,21px);color:var(--mute);margin-top:18px;max-width:54ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0 40px}
+.cta a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font-weight:600;text-decoration:none}
+.cta a.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.cta a:hover{border-color:var(--accent)}
+img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:14px}
+.what{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px clamp(24px,4vw,48px)}
+.what p,figcaption,footer{color:var(--mute);font-size:16px}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+figure{margin:0}
+figcaption{margin-top:10px}
+pre{margin:0 0 20px;padding:18px 20px;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.7}
+footer{border-top:1px solid var(--line);padding:24px 0 40px}
+@media (max-width:520px){header nav a:not(:last-child){display:none}}
+</style>
+</head>
+<body>
+<header><div class="in">
+<img src="favicon.svg" alt="" width="28" height="28" style="width:28px;border:0;border-radius:0">Chronos
+<nav aria-label="Site"><a href="api/">API</a><a href="https://github.com/tironiluca/Chronos/tree/main/docs">Docs</a><a href="https://github.com/tironiluca/Chronos">GitHub</a></nav>
+</div></header>
+<main>
+<section><div class="in">
+<h1>Plan the work around the people who do it</h1>
+<p class="lead">Chronos keeps a group's projects, boards and leave in one place, so a task isn't planned on a week when nobody is there to do it. Open source, and yours to host.</p>
+<div class="cta">
+<a class="primary" href="demo/">Try the demo</a>
+<a href="https://github.com/tironiluca/Chronos#quick-start">Run it yourself</a>
+</div>
+<img src="screenshots/gantt.png" width="2720" height="1632" alt="A project's Gantt chart: tasks as bars with their progress, arrows between dependent tasks, and the task list below.">
+</div></section>
+
+<section><div class="in">
+<h2>What it does</h2>
+<div class="what">
+<div><h3>Gantt chart</h3><p>Drag a bar to move a task, or its end to change how long it takes. Tasks have an assignee, progress and dependencies.</p></div>
+<div><h3>Kanban boards</h3><p>For a team or for a project. Cards can point at the project's tasks, and each side links to the other.</p></div>
+<div><h3>Leave</h3><p>People ask, an approver answers. Colleagues only ever see leave that was approved.</p></div>
+<div><h3>Availability</h3><p>Who is away on which day of the month, by department or by project.</p></div>
+<div><h3>Project load</h3><p>How many tasks run in each week of the quarter, project by project.</p></div>
+<div><h3>One group, many companies</h3><p>Each company has its own people, departments and roles, and can't see another's data.</p></div>
+</div>
+</div></section>
+
+<section><div class="in">
+<h2>Screens</h2>
+<div class="shots">
+<figure><img src="screenshots/availability.png" width="2720" height="1632" loading="lazy" alt="The availability page: a month of approved leave, one row per person."><figcaption>Availability</figcaption></figure>
+<figure><img src="screenshots/board.png" width="2720" height="1632" loading="lazy" alt="A Kanban board linked to a project, with three columns of cards."><figcaption>A board linked to its project</figcaption></figure>
+<figure><img src="screenshots/leave.png" width="2720" height="1632" loading="lazy" alt="Leave requests with approve and reject buttons."><figcaption>Leave requests, as an Admin sees them</figcaption></figure>
+<figure><img src="screenshots/gantt-dark.png" width="2720" height="1632" loading="lazy" alt="The Gantt page in the dark theme."><figcaption>The dark theme</figcaption></figure>
+</div>
+<p style="margin-top:20px;color:var(--mute)">All names are invented.</p>
+</div></section>
+
+<section><div class="in">
+<h2>Run it</h2>
+<pre><code>git clone https://github.com/tironiluca/Chronos.git &amp;&amp; cd Chronos
+dotnet run --project src/Chronos.Api
+cd frontend/chronos-web &amp;&amp; npm install &amp;&amp; npm start   # in another terminal</code></pre>
+<p style="max-width:68ch">You need the .NET 10 SDK and Node.js 22. Data goes into a SQLite file; PostgreSQL and SQL Server are one setting away. The <a href="https://github.com/tironiluca/Chronos/tree/main/docs">documentation</a> covers deployment and development, and the <a href="api/">API reference</a> every endpoint. Bugs, ideas and pull requests are welcome on <a href="https://github.com/tironiluca/Chronos/blob/main/CONTRIBUTING.md">GitHub</a>.</p>
+</div></section>
+</main>
+<footer><div class="in">Chronos is MIT licensed. This site is built from the repository's <code>main</code> branch.</div></footer>
+</body>
+</html>

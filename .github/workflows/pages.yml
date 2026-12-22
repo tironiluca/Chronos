@@ -1,0 +1,84 @@
+name: Pages
+
+# The project site on GitHub Pages, built from main (docs/demo.md): landing page, API reference and
+# demo. Pull requests that touch the site build and test it without deploying. Deploying needs Pages
+# turned on once (Settings → Pages → Source: GitHub Actions); until then it is skipped with a notice.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - docs/site/**
+      - docs/screenshots/**
+      - docs/openapi.json
+      - e2e/chronos-e2e/**
+      - frontend/chronos-web/**
+      - scripts/build-site.sh
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build and test the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            frontend/chronos-web/package-lock.json
+            e2e/chronos-e2e/package-lock.json
+
+      - name: Build
+        run: |
+          npm ci --prefix frontend/chronos-web
+          scripts/build-site.sh "/${GITHUB_REPOSITORY#*/}"
+
+      - name: Drive the demo in a browser
+        working-directory: e2e/chronos-e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run demo
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Is GitHub Pages turned on?
+        id: enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" > /dev/null 2>&1; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Pages not deployed::Turn on GitHub Pages (Settings → Pages → Source: GitHub Actions), then re-run this workflow."
+          fi
+
+      - if: steps.enabled.outputs.on == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v5

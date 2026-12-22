@@ -64,7 +64,7 @@ public class ProjectRepositoryTests : IDisposable
         reloadedAgain!.Tasks.Should().ContainSingle(t => t.Name == "Install PLC");
     }
 
-    // The "TrackNewTask-class bug, one level deeper" check from IMPLEMENTATION_PLAN.md:
+    // The "TrackNewTask-class bug, one level deeper" check (see Gotchas in docs/development.md):
     // TaskDependency is OwnsMany'd under GanttTask (itself OwnsMany'd under Project). Asserted
     // through a fresh DbContext so identity resolution can't mask a write that never happened.
     [Fact]
@@ -121,7 +121,7 @@ public class ProjectRepositoryTests : IDisposable
     private ChronosDbContext NewContext() =>
         new(new DbContextOptionsBuilder<ChronosDbContext>().UseSqlite(_connection).Options);
 
-    // Regression coverage for the resource-availability query (see IMPLEMENTATION_PLAN.md), which
+    // Regression coverage for the resource-availability query (see docs/ARCHITECTURE.md), which
     // needs every project's tasks loaded across a whole organization in one call.
     [Fact]
     public async Task GetDetailedByOrganizationAsync_EagerLoadsTasksAcrossAllProjectsInTheOrganization()
