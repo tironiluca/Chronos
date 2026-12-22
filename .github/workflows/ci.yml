@@ -47,7 +47,7 @@ jobs:
         run: dotnet test --no-build --configuration Release --filter "FullyQualifiedName~PostgreSqlRepositoryTests"
 
   frontend:
-    name: Frontend (Jest)
+    name: Frontend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -64,3 +64,7 @@ jobs:
 
       - name: Run unit tests
         run: npm test -- --ci
+
+      # Jest compiles templates without type-checking them; only the production build does.
+      - name: Production build
+        run: npm run build
