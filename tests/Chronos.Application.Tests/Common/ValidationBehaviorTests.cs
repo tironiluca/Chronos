@@ -30,7 +30,7 @@ public class ValidationBehaviorTests
 
         var result = await behavior.Handle(
             new TestCommand(""),
-            () =>
+            _ =>
             {
                 nextCalled = true;
                 return Task.FromResult(Result.Success());
@@ -50,7 +50,7 @@ public class ValidationBehaviorTests
 
         var result = await behavior.Handle(
             new TestCommandWithValue(""),
-            () =>
+            _ =>
             {
                 nextCalled = true;
                 return Task.FromResult(Result.Success(Guid.NewGuid()));
@@ -68,7 +68,7 @@ public class ValidationBehaviorTests
     {
         var behavior = new ValidationBehavior<TestCommand, Result>([new TestCommandValidator()]);
 
-        var result = await behavior.Handle(new TestCommand("valid"), () => Task.FromResult(Result.Success()), CancellationToken.None);
+        var result = await behavior.Handle(new TestCommand("valid"), _ => Task.FromResult(Result.Success()), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
     }
@@ -78,7 +78,7 @@ public class ValidationBehaviorTests
     {
         var behavior = new ValidationBehavior<TestCommand, Result>([]);
 
-        var result = await behavior.Handle(new TestCommand(""), () => Task.FromResult(Result.Success()), CancellationToken.None);
+        var result = await behavior.Handle(new TestCommand(""), _ => Task.FromResult(Result.Success()), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
     }
