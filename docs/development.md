@@ -89,8 +89,8 @@ runners, no extra setup needed). A separate `frontend` job runs the Jest suite a
 build, which is the only step that type-checks templates. A third job checks the relative links in
 the Markdown files. The end-to-end flow is not wired into CI yet; run it locally for now.
 
-Three more workflows run on pull requests: *Security* (known-vulnerable packages, secrets in the
-history), *CodeQL* (static analysis) and *Pages* (builds this project's site and drives the demo in a
+GitHub's CodeQL analysis and two more workflows run on pull requests: *Security* (known-vulnerable
+packages, secrets in the history) and *Pages* (builds this project's site and drives the demo in a
 browser, when something it is made of changed).
 
 ## End-to-end tests

@@ -1,6 +1,5 @@
-# Weekly, grouped dependency updates. Major versions are left out: moving .NET, Angular or a
-# library across a major version is a planned change (`ng update`, release notes), not a bot PR.
-# Security advisories are checked on every push by the Security workflow regardless.
+# Weekly, grouped dependency updates. Major versions are left out: moving .NET, Angular or a library
+# across a major version is a planned change, not a bot pull request.
 version: 2
 updates:
   - package-ecosystem: nuget
@@ -24,7 +23,7 @@ updates:
     open-pull-requests-limit: 3
     groups:
       angular:
-        patterns: ["@angular/*"]
+        patterns: ["@angular/*", "@angular-devkit/*", "@schematics/angular"]
         update-types: [minor, patch]
       npm-minor-and-patch:
         update-types: [minor, patch]
@@ -38,6 +37,12 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 1
+    groups:
+      e2e-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

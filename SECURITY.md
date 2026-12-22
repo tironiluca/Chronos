@@ -5,35 +5,34 @@
 Please **do not open a public issue** for a security problem.
 
 Report it privately through GitHub: on this repository's **Security** tab, choose **Report a
-vulnerability**. If that button is not offered, open an issue titled "Security contact" with **no
-details**, and a maintainer will give you a private channel.
+vulnerability**. Only the maintainers see the report and the discussion that follows. If that button is
+not offered, open an issue titled "Security contact" with **no details**, and a maintainer will give you
+a private channel.
 
-Please include what an attacker can do and what they need first (an account, a role, another
-organization), the request or steps that show it, and the commit you tested. Test only against a setup
-you run yourself, never against someone else's deployment.
+Please include:
 
-`main` is the only supported version: fixes land there.
+- what an attacker can do, and what they need first (an account, a role, a shared link);
+- the steps or the request that shows it, against your own local setup;
+- the commit you tested.
+
+Please give us a reasonable time to fix the problem before you disclose anything publicly.
+
+Test only against a setup you run yourself, never against the deployed app or someone else's data.
+
+## Supported versions
+
+There are no release branches. `main` is the only supported version, and fixes land there.
 
 ## Scope
 
-In scope is this repository's code and configuration. Especially welcome:
+Especially welcome:
 
-- one organization reading or changing another's data;
-- a role doing what it may not, such as an Employee approving leave or reading colleagues' requests;
-- a token accepted when it shouldn't be;
-- secrets or personal data leaking into responses or logs.
+- one organization reading or changing another organization's data;
+- a role doing what it may not (an Employee approving leave, an Approver acting as Admin);
+- acting as another user by changing an id in a request;
+- passwords, tokens or keys leaking into responses or logs.
 
-Already known, and on the [roadmap](docs/ROADMAP.md#known-issues): registration is open, so anyone who
-can reach a deployment can create an organization, or an account in one whose id they know.
+The [known issues](docs/ROADMAP.md#known-issues) in the roadmap don't need a report.
 
-## How the product protects data
-
-- **Identity**: the organization, user and role come from the signed token, never from the request.
-- **Isolation**: every handler checks the organization of what it loads, and answers another
-  organization's id like one that doesn't exist.
-- **Passwords**: PBKDF2-SHA256, and the last five can't be reused.
-- **Secrets**: the signing key and connection string come from the environment. The API refuses to start
-  without a key, and the one in `appsettings.Development.json` is for local use only.
-- **Database**: on Supabase, the API has its own role, and row-level security closes every table to the
-  project's public REST API ([deployment](docs/deployment.md)).
-- **In CI**: dependency advisories, CodeQL and a secret scan of the whole history.
+Out of scope: the hosting platforms themselves (Supabase, Vercel, GitHub), denial of service by volume,
+and findings that need a compromised device, administrator account or server.

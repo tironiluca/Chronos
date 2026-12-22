@@ -15,8 +15,8 @@ the same pull request as the change.
   frontend on an invented company, with no server behind it ([demo.md](docs/demo.md)).
 - The OpenAPI document describes each endpoint's real responses and which ones need a token or a role,
   and a test keeps the committed copy current.
-- Topic pages under `docs/`, a contribution guide, security policy, issue forms, and CodeQL, dependency
-  and secret checks. `IMPLEMENTATION_PLAN.md` is now the [roadmap](docs/ROADMAP.md), the
+- Topic pages under `docs/`, a contribution guide, security policy, issue forms, weekly dependency
+  updates, and checks for vulnerable packages, secrets and broken links. `IMPLEMENTATION_PLAN.md` is now the [roadmap](docs/ROADMAP.md), the
   [architecture](docs/ARCHITECTURE.md) and the [gotchas](docs/development.md#gotchas).
 - A favicon.
 

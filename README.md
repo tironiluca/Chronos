@@ -60,8 +60,11 @@ Register an organization, then create an account in it with the organization's i
 - [Roadmap](docs/ROADMAP.md) — what is missing and what comes next.
 - [Contribution guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
-Bugs and ideas go to [issues](https://github.com/tironiluca/Chronos/issues/new/choose). Report
-vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+New here? Issues labelled [`good first issue`](https://github.com/tironiluca/Chronos/labels/good%20first%20issue)
+or [`help wanted`](https://github.com/tironiluca/Chronos/labels/help%20wanted) are free to take. Questions go
+to [Discussions](https://github.com/tironiluca/Chronos/discussions), bugs and ideas to
+[issues](https://github.com/tironiluca/Chronos/issues/new/choose). Report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## Technology
 
