@@ -77,6 +77,46 @@ jobs:
       - name: Production build
         run: npm run build
 
+  e2e:
+    name: End-to-end
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      # Built ahead of the test, whose config starts it with a time limit.
+      - name: Build the API
+        run: dotnet build src/Chronos.Api
+
+      - name: Install the web app
+        working-directory: frontend/chronos-web
+        run: npm ci
+
+      - name: Install Playwright
+        working-directory: e2e/chronos-e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run the smoke test
+        working-directory: e2e/chronos-e2e
+        run: npx playwright test
+
+      - name: Keep the report of a failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/chronos-e2e/playwright-report
+          retention-days: 7
+
   docs-links:
     # Every relative link and #anchor in the Markdown files resolves (external links are not fetched).
     name: Markdown links

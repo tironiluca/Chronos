@@ -19,6 +19,7 @@ the same pull request as the change.
   updates, and checks for vulnerable packages, secrets and broken links. `IMPLEMENTATION_PLAN.md` is now the [roadmap](docs/ROADMAP.md), the
   [architecture](docs/ARCHITECTURE.md) and the [gotchas](docs/development.md#gotchas).
 - A page to change your password, next to *Log out*.
+- The end-to-end test runs on every pull request.
 - A favicon.
 
 ## 2026-12-22

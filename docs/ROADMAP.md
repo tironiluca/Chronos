@@ -11,8 +11,6 @@ What is known to be missing and what comes next. What is done is in the
 2. Refresh-token flow on the frontend.
 3. Decide on invite/verification gating for org + user self-registration before this goes beyond
    local dev. The app is deployed, so making it public without gating lets anyone create orgs/users.
-4. E2E in CI ([#8](https://github.com/tironiluca/Chronos/issues/8)) — the smoke flow is ready for it (see
-   [Not started](#not-started)).
 
 ## Known issues
 
@@ -30,6 +28,4 @@ What is known to be missing and what comes next. What is done is in the
 
 - Refresh-token flow on the frontend (expired JWT = logged out, no silent renewal).
 - Invite/verification gating for org + user self-registration.
-- E2E in CI — `playwright.config.ts` now starts everything it needs, so a job only has to install
-  .NET, Node and Chromium. Deferred until E2E starts getting skipped in practice.
 - Renaming/deleting tasks, cards, columns and boards (create/edit/move only so far).

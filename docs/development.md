@@ -87,7 +87,8 @@ the Sqlite leg runs everything except the `Container`-tagged tests; the other tw
 their respective Testcontainers-backed repository tests (Docker is preinstalled on GitHub-hosted
 runners, no extra setup needed). A separate `frontend` job runs the Jest suite and a production
 build, which is the only step that type-checks templates. A third job checks the relative links in
-the Markdown files. The end-to-end flow is not wired into CI yet; run it locally for now.
+the Markdown files. An `e2e` job runs the end-to-end test below
+and keeps Playwright's report when it fails.
 
 GitHub's CodeQL analysis and two more workflows run on pull requests: *Security* (known-vulnerable
 packages, secrets in the history) and *Pages* (builds this project's site and drives the demo in a
@@ -95,7 +96,7 @@ browser, when something it is made of changed).
 
 ## End-to-end tests
 
-E2E (one smoke flow: sign up → leave → project/Gantt → board). Playwright starts the API, on its own
+E2E (one smoke flow: sign up → leave → project/Gantt → board → change password). Playwright starts the API, on its own
 SQLite file, and the dev server, or reuses the ones already running:
 ```
 cd e2e/chronos-e2e
