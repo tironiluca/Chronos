@@ -17,6 +17,9 @@ const files = execFileSync('git', ['ls-files', '*.md'], { cwd: root, encoding: '
   .split('\n')
   .filter((f) => f && !f.includes('node_modules/'));
 
+/** Blanks HTML comments, whose links nobody sees, and keeps the line numbers. */
+const blankComments = (text) => text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, ' '));
+
 /** Lines outside fenced code blocks, with inline code blanked so its brackets are not links. */
 function proseLines(text) {
   let fence = null;
@@ -38,7 +41,7 @@ function anchors(file) {
   const seen = new Map();
   const out = new Set();
   const text = readFileSync(join(root, file), 'utf8');
-  for (const line of proseLines(text.replace(/<!--[\s\S]*?-->/g, ''))) {
+  for (const line of proseLines(blankComments(text))) {
     for (const m of line.matchAll(/<a\s+(?:id|name)="([^"]+)"/g)) out.add(m[1]);
   }
   let fence = null;
@@ -50,7 +53,6 @@ function anchors(file) {
     if (!h) continue;
     const base = h[1]
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1') // links and images: their text
-      .replace(/<[^>]+>/g, '') // inline HTML
       .replace(/[`*]/g, '') // code and emphasis marks
       .toLowerCase()
       .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '')
@@ -65,7 +67,7 @@ function anchors(file) {
 
 const problems = [];
 for (const file of files) {
-  const lines = proseLines(readFileSync(join(root, file), 'utf8').replace(/<!--[\s\S]*?-->/g, (c) => c.replace(/[^\n]/g, ' ')));
+  const lines = proseLines(blankComments(readFileSync(join(root, file), 'utf8')));
   lines.forEach((line, i) => {
     const targets = [
       ...[...line.matchAll(/\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)].map((m) => m[1]),
