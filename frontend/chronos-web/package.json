@@ -35,5 +35,15 @@
     "ts-jest": "^29.4.0",
     "ts-node": "^10.9.2",
     "typescript": "~6.0.0"
+  },
+  "overrides": {
+    "glob": "^14.0.9",
+    "minimatch": "^11.0.21",
+    "jest-environment-jsdom": {
+      "jsdom": "$jsdom"
+    },
+    "@types/jsdom": {
+      "parse5": "^8.1.1"
+    }
   }
 }
