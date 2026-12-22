@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 
 // 24x24 stroke icons, drawn for this app. Each entry is one or more SVG path "d" strings; the
 // component renders them with currentColor, so icons follow the surrounding text colour.
@@ -40,8 +40,6 @@ export type IconName = keyof typeof ICONS;
 
 @Component({
   selector: 'chronos-icon',
-  standalone: true,
-  changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'chronos-icon', 'aria-hidden': 'true' },
   template: `
     <svg

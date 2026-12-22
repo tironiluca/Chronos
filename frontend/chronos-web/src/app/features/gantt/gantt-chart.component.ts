@@ -18,7 +18,6 @@ export interface GanttProgressChange {
 // them and feeds the reloaded tasks back in through `tasks`.
 @Component({
   selector: 'chronos-gantt-chart',
-  standalone: true,
   providers: [{ provide: GANTT_RENDERER, useClass: FrappeGanttRenderer }],
   template: `
     <div #container class="gantt-container card table-scroll"></div>

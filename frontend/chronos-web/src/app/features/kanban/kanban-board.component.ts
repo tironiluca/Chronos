@@ -17,7 +17,6 @@ import { errorMessage } from '../../shared/http-error';
 // would be no project to pick a task from.
 @Component({
   selector: 'chronos-kanban-board',
-  standalone: true,
   imports: [RouterLink, UserPickerComponent, IconComponent],
   template: `
     @if (resource.isLoading() && !resource.value()) {

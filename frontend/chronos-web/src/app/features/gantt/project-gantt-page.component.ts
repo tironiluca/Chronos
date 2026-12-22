@@ -16,7 +16,6 @@ import { errorMessage } from '../../shared/http-error';
 // to this project (Board.ProjectId), and each board links back here.
 @Component({
   selector: 'chronos-project-gantt-page',
-  standalone: true,
   imports: [GanttChartComponent, GanttTaskEditorComponent, RouterLink, IconComponent],
   template: `
     <div class="page">

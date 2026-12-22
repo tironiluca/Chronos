@@ -10,7 +10,6 @@ import { todayIso } from '../../shared/format';
 // aren't department-scoped -- only an optional project subset (empty selection = all projects).
 @Component({
   selector: 'chronos-project-load-page',
-  standalone: true,
   imports: [IconComponent, ProjectLoadGridComponent],
   template: `
     <div class="page">

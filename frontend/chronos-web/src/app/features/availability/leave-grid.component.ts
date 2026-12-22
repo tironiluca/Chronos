@@ -53,7 +53,6 @@ function leaveDaysFor(entry: ResourceAvailabilityDto, columns: DayColumn[]): Set
 // "employee x day grid" story). Paginated one month at a time by the parent page, not here.
 @Component({
   selector: 'chronos-leave-grid',
-  standalone: true,
   template: `
     <table class="leave-grid">
       <thead>

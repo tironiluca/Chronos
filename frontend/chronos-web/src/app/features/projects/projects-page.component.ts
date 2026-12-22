@@ -11,7 +11,6 @@ import { errorMessage } from '../../shared/http-error';
 // Creation has no extra policy server-side (same as ProjectEndpoints).
 @Component({
   selector: 'chronos-projects-page',
-  standalone: true,
   imports: [RouterLink, IconComponent],
   template: `
     <div class="page">

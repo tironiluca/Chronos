@@ -10,7 +10,6 @@ import { errorMessage } from '../../shared/http-error';
 
 @Component({
   selector: 'chronos-leave-request-list',
-  standalone: true,
   imports: [IconComponent],
   template: `
     @if (resource.isLoading() && !resource.value()) {

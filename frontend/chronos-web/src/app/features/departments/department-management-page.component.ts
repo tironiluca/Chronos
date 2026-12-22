@@ -10,7 +10,6 @@ import { errorMessage } from '../../shared/http-error';
 // here yet.
 @Component({
   selector: 'chronos-department-management-page',
-  standalone: true,
   imports: [DepartmentPickerComponent, IconComponent],
   template: `
     <div class="page">

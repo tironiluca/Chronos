@@ -48,7 +48,6 @@ export function dependentsOf(tasks: GanttTaskDto[], taskId: string): Set<string>
 // reloads, after which the drafts below re-sync to the new task values (linkedSignal).
 @Component({
   selector: 'chronos-gantt-task-editor',
-  standalone: true,
   imports: [UserPickerComponent, IconComponent],
   template: `
     <details class="task-editor">

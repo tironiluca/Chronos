@@ -6,7 +6,6 @@ import { errorMessage } from '../../shared/http-error';
 
 @Component({
   selector: 'chronos-register',
-  standalone: true,
   imports: [RouterLink, IconComponent],
   template: `
     <div class="auth-page">

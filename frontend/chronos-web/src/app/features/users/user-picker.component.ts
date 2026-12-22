@@ -6,7 +6,6 @@ import { UserDirectoryEntryDto } from '../../core/api/user.model';
 // request, not N. Emits null for "Unassigned".
 @Component({
   selector: 'chronos-user-picker',
-  standalone: true,
   template: `
     <!-- [selected] per option, not [value] on <select>: the select's value binding is applied
          before @for renders its options, so a preselected id would silently not stick. -->

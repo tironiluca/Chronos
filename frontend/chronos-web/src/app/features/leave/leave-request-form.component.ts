@@ -7,7 +7,6 @@ import { errorMessage } from '../../shared/http-error';
 // behaviour doesn't depend on an API surface still settling post-v22. Revisit once that's verified.
 @Component({
   selector: 'chronos-leave-request-form',
-  standalone: true,
   template: `
     <form class="form-stack" (submit)="onSubmit($event)">
       <label>

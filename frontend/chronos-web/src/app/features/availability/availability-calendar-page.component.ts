@@ -28,7 +28,6 @@ function lastOfMonth(monthStart: Date): Date {
 // ("who on project X is away this month").
 @Component({
   selector: 'chronos-availability-calendar-page',
-  standalone: true,
   imports: [IconComponent, DepartmentPickerComponent, ProjectPickerComponent, LeaveGridComponent],
   template: `
     <div class="page">

@@ -5,7 +5,6 @@ import { AuthService } from '../../core/auth/auth.service';
 
 @Component({
   selector: 'chronos-login',
-  standalone: true,
   imports: [RouterLink, IconComponent],
   template: `
     <div class="auth-page">

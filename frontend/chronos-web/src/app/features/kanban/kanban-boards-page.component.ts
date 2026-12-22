@@ -11,7 +11,6 @@ import { errorMessage } from '../../shared/http-error';
 // Gantt page's "Linked Kanban boards" list deep-links here.
 @Component({
   selector: 'chronos-kanban-boards-page',
-  standalone: true,
   imports: [IconComponent, KanbanBoardComponent, ProjectPickerComponent],
   template: `
     <div class="page">
