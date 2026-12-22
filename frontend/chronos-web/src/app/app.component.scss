@@ -171,7 +171,7 @@ $desktop: 1024px;
 .sidebar-user {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
@@ -179,6 +179,11 @@ $desktop: 1024px;
 
   .user-text {
     flex: 1;
+  }
+
+  /* Two of them leave little room for the name. */
+  .btn-icon {
+    width: 32px;
   }
 }
 

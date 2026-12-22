@@ -22,9 +22,6 @@ What is known to be missing and what comes next. What is done is in the
   any org with no invite/verification step. Fine for local dev, not for real deployment.
 - An organization's first Admin has to be made with a direct DB write: registration only creates
   Employees and promotion needs an Admin.
-- `POST /api/auth/change-password` has no UI
-  ([#7](https://github.com/tironiluca/Chronos/issues/7)). When it gets one, `authInterceptor` must send the token
-  there: it skips everything under `/api/auth/`.
 - Dependencies are informational: rescheduling doesn't enforce them, and `GanttTaskDto` exposes only
   predecessor ids (no type/lag), so the UI can't display a dependency's type yet.
 - Kanban cards have no in-column order (moves append); no reordering within a column.

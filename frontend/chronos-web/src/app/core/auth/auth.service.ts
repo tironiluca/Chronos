@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs';
-import { LoginPayload, LoginResult, RegisterPayload, UserRole } from './auth.model';
+import { ChangePasswordPayload, LoginPayload, LoginResult, RegisterPayload, UserRole } from './auth.model';
 
 const STORAGE_KEY = 'chronos.session';
 
@@ -23,6 +23,7 @@ export class AuthService {
   readonly token = computed(() => this.session()?.token ?? null);
   readonly userId = computed(() => this.session()?.userId ?? null);
   readonly organizationId = computed(() => this.session()?.organizationId ?? null);
+  readonly email = computed(() => this.session()?.email ?? null);
   readonly displayName = computed(() => this.session()?.displayName ?? null);
   readonly role = computed<UserRole | null>(() => this.session()?.role ?? null);
 
@@ -34,6 +35,11 @@ export class AuthService {
 
   register(payload: RegisterPayload) {
     return this.http.post<string>('/api/auth/register', payload);
+  }
+
+  // The token stays valid, so the session goes on.
+  changePassword(payload: ChangePasswordPayload) {
+    return this.http.post<void>('/api/auth/change-password', payload);
   }
 
   logout(): void {

@@ -59,6 +59,10 @@ export class DemoApi {
   constructor(private readonly state: DemoState) {}
 
   private readonly routes: [method: string, pattern: RegExp, handler: Handler][] = [
+    ['POST', /^\/api\/auth\/change-password$/, () => {
+      throw new Rejected('The demo has no passwords, so there is none to change.');
+    }],
+
     ['GET', /^\/api\/users\/directory$/, () =>
       ok(this.state.users.map(({ id, displayName, departmentId }) => ({ id, displayName, departmentId })))],
 
