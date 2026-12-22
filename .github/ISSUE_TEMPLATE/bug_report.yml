@@ -1,0 +1,60 @@
+name: Bug report
+description: Something does not work as the documentation says it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Security problems do not go here**: report them as
+        [SECURITY.md](https://github.com/tironiluca/Chronos/blob/main/SECURITY.md) describes.
+
+        **No real data.** Use invented names, in the text and in screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. If the demo does it too, say so.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: From a fresh page, with the role you were signed in as (Employee, Approver, Admin).
+      placeholder: |
+        1. Sign in as an Employee
+        2. Open Leave, then …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Projects and Gantt
+        - Project load
+        - Boards
+        - Leave
+        - Availability
+        - Departments, accounts and roles
+        - API
+        - Setup, database, deployment
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The commit of `main` you ran (`git rev-parse --short HEAD`).
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and device; for the API, the OS and the database.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error response
+      description: Remove any key, token or personal data first.
+      render: text
