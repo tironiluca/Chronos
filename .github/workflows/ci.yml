@@ -15,9 +15,9 @@ jobs:
       matrix:
         provider: [Sqlite, SqlServer, PostgreSql]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -47,15 +47,15 @@ jobs:
         run: dotnet test --no-build --configuration Release --filter "FullyQualifiedName~PostgreSqlRepositoryTests"
 
   frontend:
-    name: Frontend (Jest)
+    name: Frontend
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend/chronos-web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
 
@@ -64,3 +64,7 @@ jobs:
 
       - name: Run unit tests
         run: npm test -- --ci
+
+      # Jest compiles templates without type-checking them; only the production build does.
+      - name: Production build
+        run: npm run build

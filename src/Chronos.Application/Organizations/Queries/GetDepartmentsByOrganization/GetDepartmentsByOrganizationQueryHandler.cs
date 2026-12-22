@@ -19,6 +19,7 @@ public class GetDepartmentsByOrganizationQueryHandler
         var departments = await _departmentRepository.GetByOrganizationAsync(request.OrganizationId, cancellationToken);
 
         var dtos = departments
+            .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
             .Select(d => new DepartmentDto(d.Id, d.OrganizationId, d.Name, d.Code, d.ParentDepartmentId))
             .ToList();
 

@@ -16,11 +16,13 @@ public static class LeaveEndpoints
     {
         var group = app.MapGroup("/api/leave-requests").WithTags("Leave").RequireAuthorization();
 
-        // Always the caller's own organization -- an authenticated user only ever sees their
-        // org's requests. Cross-org visibility for Admins is a documented follow-up, not done yet.
+        // Always the caller's own organization: all of it for Approvers/Admins, only their own
+        // requests for everyone else. Cross-org visibility for Admins is a documented follow-up,
+        // not done yet.
         group.MapGet("/", async (ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new GetLeaveRequestsByOrganizationQuery(user.GetOrganizationId()));
+            var result = await sender.Send(new GetLeaveRequestsByOrganizationQuery(
+                user.GetOrganizationId(), user.GetUserId(), user.IsApproverOrAdmin()));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
         });
 
@@ -36,19 +38,19 @@ public static class LeaveEndpoints
 
         group.MapPost("/{id:guid}/approve", async (Guid id, ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new ApproveLeaveRequestCommand(id, user.GetUserId()));
+            var result = await sender.Send(new ApproveLeaveRequestCommand(user.GetOrganizationId(), id, user.GetUserId()));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).RequireAuthorization("ApproverOrAdmin");
 
         group.MapPost("/{id:guid}/reject", async (Guid id, RejectLeaveRequestBody body, ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new RejectLeaveRequestCommand(id, user.GetUserId(), body.Reason));
+            var result = await sender.Send(new RejectLeaveRequestCommand(user.GetOrganizationId(), id, user.GetUserId(), body.Reason));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).RequireAuthorization("ApproverOrAdmin");
 
         group.MapPost("/{id:guid}/cancel", async (Guid id, ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new CancelLeaveRequestCommand(id, user.GetUserId(), user.IsAdmin()));
+            var result = await sender.Send(new CancelLeaveRequestCommand(user.GetOrganizationId(), id, user.GetUserId(), user.IsAdmin()));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         });
     }

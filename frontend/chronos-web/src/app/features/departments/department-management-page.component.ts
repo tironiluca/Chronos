@@ -2,6 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { DepartmentService } from '../../core/api/department.service';
 import { DepartmentPickerComponent, flattenTree } from './department-picker.component';
+import { errorMessage } from '../../shared/http-error';
 
 // Routed at /departments (see app.routes.ts), behind authGuard. Creation is AdminOnly
 // server-side (see DepartmentEndpoints) -- a non-Admin submitting still gets a clear error from
@@ -9,7 +10,6 @@ import { DepartmentPickerComponent, flattenTree } from './department-picker.comp
 // here yet.
 @Component({
   selector: 'chronos-department-management-page',
-  standalone: true,
   imports: [DepartmentPickerComponent, IconComponent],
   template: `
     <div class="page">
@@ -70,6 +70,8 @@ import { DepartmentPickerComponent, flattenTree } from './department-picker.comp
             } @empty {
               @if (resource.isLoading()) {
                 <li class="empty-state">Loading…</li>
+              } @else if (resource.error()) {
+                <li class="error">Could not load departments.</li>
               } @else {
                 <li class="empty">
                   <span class="empty-icon"><chronos-icon name="departments" /></span>
@@ -155,7 +157,7 @@ export class DepartmentManagementPageComponent {
         },
         error: (err) => {
           this.submitting.set(false);
-          this.error.set(err?.error ?? 'Could not create department.');
+          this.error.set(errorMessage(err, 'Could not create department.'));
         }
       });
   }

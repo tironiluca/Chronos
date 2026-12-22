@@ -6,7 +6,6 @@ import { ProjectService } from '../../core/api/project.service';
 // DepartmentPickerComponent's inputs/outputs so the two read the same at call sites.
 @Component({
   selector: 'chronos-project-picker',
-  standalone: true,
   template: `
     <!-- [selected] per option, not [value] on <select>: the select's value binding is applied
          before @for renders its options, so a preselected id would silently not stick. -->

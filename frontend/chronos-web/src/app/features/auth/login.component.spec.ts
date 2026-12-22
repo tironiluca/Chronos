@@ -60,4 +60,16 @@ describe('LoginComponent', () => {
 
     expect(fixture.nativeElement.querySelector('.error').textContent).toContain('Invalid email or password.');
   });
+
+  it("doesn't blame the credentials when the API is down", () => {
+    const fixture = TestBed.createComponent(LoginComponent);
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
+
+    httpMock.expectOne('/api/auth/login').flush(null, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.error').textContent).toContain('Could not log in.');
+  });
 });

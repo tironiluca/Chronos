@@ -16,7 +16,6 @@ interface ProjectRow {
 // the parent page owns pagination (one quarter at a time).
 @Component({
   selector: 'chronos-project-load-grid',
-  standalone: true,
   imports: [RouterLink],
   template: `
     <table class="load-grid">

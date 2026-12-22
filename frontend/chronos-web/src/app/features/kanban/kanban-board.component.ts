@@ -6,6 +6,7 @@ import { UserService } from '../../core/api/user.service';
 import { UserPickerComponent } from '../users/user-picker.component';
 import { ProjectService } from '../../core/api/project.service';
 import { BoardDetailDto } from '../../core/api/board.model';
+import { errorMessage } from '../../shared/http-error';
 
 // Renders one board's columns/cards; cards are assigned via a picker over the org's user
 // directory (GET /api/users/directory, any org member), fetched once per board.
@@ -16,7 +17,6 @@ import { BoardDetailDto } from '../../core/api/board.model';
 // would be no project to pick a task from.
 @Component({
   selector: 'chronos-kanban-board',
-  standalone: true,
   imports: [RouterLink, UserPickerComponent, IconComponent],
   template: `
     @if (resource.isLoading() && !resource.value()) {
@@ -370,7 +370,7 @@ export class KanbanBoardComponent {
         this.newColumnName.set('');
         this.resource.reload();
       },
-      error: (err) => this.actionError.set(err?.error ?? 'Could not create column.')
+      error: (err) => this.actionError.set(errorMessage(err, 'Could not create column.'))
     });
   }
 
@@ -394,7 +394,7 @@ export class KanbanBoardComponent {
         this.setNewCardTask(columnId, '');
         this.resource.reload();
       },
-      error: (err) => this.actionError.set(err?.error ?? 'Could not create card.')
+      error: (err) => this.actionError.set(errorMessage(err, 'Could not create card.'))
     });
   }
 
@@ -438,7 +438,7 @@ export class KanbanBoardComponent {
     this.actionError.set(null);
     this.boardService.moveCard(boardId, columnId, cardId, { targetColumnId }).subscribe({
       next: () => this.resource.reload(),
-      error: (err) => this.actionError.set(err?.error ?? 'Could not move card.')
+      error: (err) => this.actionError.set(errorMessage(err, 'Could not move card.'))
     });
   }
 
@@ -447,7 +447,7 @@ export class KanbanBoardComponent {
     this.actionError.set(null);
     this.boardService.assignCardUser(boardId, columnId, cardId, { userId }).subscribe({
       next: () => this.resource.reload(),
-      error: (err) => this.actionError.set(err?.error ?? 'Could not assign card.')
+      error: (err) => this.actionError.set(errorMessage(err, 'Could not assign card.'))
     });
   }
 }

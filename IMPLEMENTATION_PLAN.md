@@ -1,10 +1,11 @@
 # Chronos — Implementation Plan
 
-Status as of 2026-11-07: resource-availability epic **complete**, plus step 3 (task edit
-commands + card moves, backend + UI) on branch `ccr-85238cc1-tu6me9`. CI (`ci.yml`) only triggers on push/PR to `main`, so feature-branch pushes
-don't run it; provider coverage for this branch was confirmed locally instead (see Done). Working reference for picking
-the project back up — not a spec. Compressed to gotchas/decisions worth keeping; full narrative is
-in git history (`git log --oneline`) if ever needed.
+Status as of 2026-12-22: everything through PR #4 is on `main` (availability epic, edit commands,
+deployment, UI redesign). A review and alignment pass over all of it is on branch
+`claude/zealous-allen-supor3`, not merged yet (see Done). CI (`ci.yml`) only triggers on push/PR to
+`main`, so feature-branch pushes don't run it. Working reference for picking the project back up —
+not a spec. Compressed to gotchas/decisions worth keeping; full narrative is in git history
+(`git log --oneline`) if ever needed.
 
 Multiple Claude sessions work this tree concurrently — if this file disagrees with disk,
 `git status`/`git diff` win.
@@ -15,7 +16,7 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
 - Multi-DB: SQL Server / SQLite / PostgreSQL, switched at startup via `DatabaseProvider` config
   (`Chronos.Infrastructure.DependencyInjection.AddChronosInfrastructure`)
 - Frontend: Angular 22, standalone components, signals, Jest
-- E2E: Playwright (scaffolded, not wired into CI)
+- E2E: Playwright (one smoke flow, not wired into CI)
 - Architecture: Clean Architecture / modular monolith (Domain → Application → Infrastructure → Api)
 
 ## Done
@@ -47,10 +48,9 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
   `cfg.AddOpenBehavior`, constrained to `where TResponse : Result`, short-circuits with a typed
   `Failure` before the handler runs (was previously dead code — [[project_validation_pipeline_gap]]
   memory, now stale/fixed). Handler-level guard clauses left in place as redundant
-  defense-in-depth; a few still have stale "validators aren't wired yet" comments — harmless, fix
-  opportunistically when touching those files.
+  defense-in-depth.
 - **CI**: `.github/workflows/ci.yml`, backend matrixed over 3 DB providers (SqlServer/PostgreSql
-  via Testcontainers) + frontend Jest job (`npm ci`, lockfile committed).
+  via Testcontainers) + frontend job (`npm ci`, Jest, production build; lockfile committed).
 - **`Department` entity**: `Department` (`OrganizationId`, `Name`, `Code`, `ParentDepartmentId`
   nullable, self-referencing) + `User.DepartmentId` (nullable — registration doesn't assign one
   yet). Full slice: `POST`/`GET /api/departments`, `PATCH /api/users/{id}/department`.
@@ -71,8 +71,7 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
   `UPDATE` instead of `INSERT`. Fixed via `IProjectRepository.TrackNewTask()` (explicit
   `_context.Entry(task).State = EntityState.Added`), called right after `Project.AddTask(...)`.
   Regression test: `ProjectRepositoryTests.AddTask_ToReloadedProject_ThenSaveChanges_Persists`.
-  **Still open**: same bug class unverified for `TaskDependency` (also `OwnsMany`'d, one level
-  deeper) — no command adds a dependency to an already-persisted task yet.
+  `TaskDependency` turned out not to need it (see "Edit commands + UI" below).
 - **Kanban bounded context**: `Board` (`OrganizationId`, `Name`, `ProjectId` nullable — a board
   doesn't need a linked Gantt project) → `KanbanColumn` (`Name`, `Order`) → `KanbanCard` (`Title`,
   `AssignedUserId` nullable, `GanttTaskId` nullable — an unvalidated cross-reference, deliberately
@@ -85,7 +84,6 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
   Proactively fixed the `TrackNewTask`-class bug two levels deep before it could bite:
   `BoardRepository.TrackNewColumn`/`TrackNewCard`, with regression tests for both (add column to
   a reloaded `Board`; add card to a column of a reloaded `Board`). Migration: `AddKanbanBoards`.
-  No frontend yet.
 - **Resource-availability query**: `GET /api/resources/availability` (query params `departmentId?`,
   `projectId?`, `from`, `to`) → one `ResourceAvailabilityDto` per in-scope user, each with
   `ApprovedLeave`/`AssignedTasks`/`AssignedCards` overlapping `[from, to]`. No new aggregate — a
@@ -157,7 +155,7 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
 - **Resource-availability epic frontend** (Angular, all behind `authGuard`):
   - `/departments`: `DepartmentPickerComponent` (flattened tree) + Admin create form.
   - `/boards`: board list/create (optional linked project via `ProjectPickerComponent`) + board
-    detail (columns/cards, assign by email via `GET /api/users?email=`). `?boardId=` preselects.
+    detail (columns/cards, assignee picker). `?boardId=` preselects.
   - `/availability`: employee × day leave grid (`LeaveGridComponent`), month pagination, department
     + project filters. The project filter can't narrow leave server-side (by design), so the page
     narrows **rows** to people with `AssignedTasks`/`AssignedCards` in that project.
@@ -174,7 +172,31 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
   - `withComponentInputBinding()` is on — route params/query params bind to routed components'
     inputs (`projectId`, `boardId`).
   - Spec fakes for `ProjectService` live in `src/app/testing/` (excluded from `tsconfig.app.json`).
-- Last verified (2026-11-07, step 3, locally): backend 229/229 non-container tests (Domain 51,
+- **UI redesign + board defaults (PRs #3 and #4)**: app shell, design tokens, icons (README's "UI"
+  section); the boards page opens on the first board, Gantt rows sort by start date, and create
+  forms sit behind a "New ..." button once there is something to list.
+- **Review and alignment pass (2026-12-22)**: no new features; defects found by reading everything
+  and confirmed with a failing test or a live run first.
+  - *Security*: an Approver/Admin of one organization could approve, reject or cancel another
+    organization's leave requests by id. `GET /api/leave-requests` gave every employee the whole
+    organization's requests, against the epic's "pending stays private"; now own requests only,
+    unless Approver/Admin.
+  - *Backend*: registering into a non-existent organization and reusing a project code are `400`s;
+    a missing password is a validation failure, not a `500`; board, department and leave lists have
+    a stable order.
+  - *Frontend*: a failed GET no longer crashes the page (gotcha below), a `401` ends the session,
+    login no longer blames the password when the API is down, the leave page shows who is asking,
+    only offers actions the caller may take and reports refused ones, and "today" is the local date.
+  - *Dependencies*: patched within their majors; no known vulnerabilities left in what ships.
+    MediatR (12) and FluentAssertions (6) stay where they are: later majors are commercially
+    licensed. `npm audit` still lists Jest's own toolchain, which needs majors to clear.
+  - *Alignment*: redundant `standalone: true`/`OnPush` removed (Angular 22 defaults), the E2E
+    placeholder replaced by a real smoke flow, production build added to CI.
+- Last verified (2026-12-22, locally): backend 253/253 (Domain 51, Application 100, Infrastructure
+  26 including SqlServer 3/3 and PostgreSql 3/3 in containers, Api 76), frontend 132/132 Jest,
+  `ng build` clean, no pending model changes on any provider, E2E smoke green, plus a live browser
+  check of roles, cross-org access, failed loads on every page and session expiry.
+- Previously verified (2026-11-07, step 3, locally): backend 229/229 non-container tests (Domain 51,
   Application 93, Infrastructure 19, Api 66), frontend 99/99 Jest, `ng build` clean, plus a
   Playwright smoke run against the real API (Sqlite) + `ng serve`: reschedule/progress/add
   dependency via the editor → Frappe draws the arrow → drag a bar one week (it and its dependent
@@ -213,6 +235,9 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
     plus a privilege check on `chronos_api`, not by a request against the deployment.
   - Production = the project's production branch (`main`). Branch pushes create previews,
     which sit behind Vercel Authentication.
+  - **2026-12-22: the Supabase project is paused** (`INACTIVE`), so the deployed API has no database
+    until someone restores it from the Supabase dashboard. Free-plan projects pause when idle, so
+    expect it again.
 
 ### Gotchas learned the hard way (still true, worth not re-discovering)
 
@@ -242,6 +267,13 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
 - httpResource fakes in specs must be **lazy** (`computed`, not `signal(id())`): reading a
   required input inside the id source at construction throws NG0950, which the real httpResource
   never does.
+- **`httpResource().value()` throws once the request has failed**, so a template reading it next to
+  an `error()` branch crashes instead of showing the error. Use `apiResource` (`core/api`) for every
+  GET. Service-level fakes can't catch this, their signals never throw: `load-errors.spec.ts` runs
+  each page against the real thing, so add new pages there.
+- A `computed` over `Date.now()` never updates by itself: `AuthService.isAuthenticated` stays true in
+  an open tab after the token expires. The interceptor's 401 handling is what ends the session.
+- Jest runs in `Europe/Rome` (`jest.config.ts`), because UTC/local date mix-ups can't fail in UTC.
 - `.toolbar` only got flex layout on `<form>` (global `form {display:flex}`) — now flex on any
   element.
 - EF owned collections (`OwnsMany`), any depth: adding to one via mutation of an already-tracked
@@ -270,19 +302,20 @@ Multiple Claude sessions work this tree concurrently — if this file disagrees 
   caller's own org, by design so far. No cross-org or cross-department aggregate view exists yet.
 - Org/user self-registration is fully open — anyone can `POST /api/organizations` or register into
   any org with no invite/verification step. Fine for local dev, not for real deployment.
-- Stale "validators aren't wired" comments in a few command handlers (see Done, harmless).
+- An organization's first Admin has to be made with a direct DB write: registration only creates
+  Employees and promotion needs an Admin.
+- `POST /api/auth/change-password` has no UI. When it gets one, `authInterceptor` must send the token
+  there: it skips everything under `/api/auth/`.
 - Dependencies are informational: rescheduling doesn't enforce them, and `GanttTaskDto` exposes only
   predecessor ids (no type/lag), so the UI can't display a dependency's type yet.
 - Kanban cards have no in-column order (moves append); no reordering within a column.
-- `jest.config.ts` still has a `frappe-gantt` entry in `transformIgnorePatterns`; dead since the
-  global-script change, harmless.
 
 ## Not started
 
 - Refresh-token flow on the frontend (expired JWT = logged out, no silent renewal).
 - Invite/verification gating for org + user self-registration.
-- E2E in CI — needs API + DB running alongside the dev server; deliberately deferred rather than
-  built speculatively. Revisit if E2E starts getting skipped in practice.
+- E2E in CI — `playwright.config.ts` now starts everything it needs, so a job only has to install
+  .NET, Node and Chromium. Deferred until E2E starts getting skipped in practice.
 - Renaming/deleting tasks, cards, columns and boards (create/edit/move only so far).
 
 ## Done epic: cross-department resource availability (shared vacation calendar × Gantt × Kanban)
@@ -310,4 +343,4 @@ Design decisions kept here because they still constrain future changes:
 6. Decide on invite/verification gating for org + user self-registration before this goes beyond
    local dev. **Now more pressing**: the app is deployed (behind Vercel Authentication for now).
    Making it public without gating lets anyone create orgs/users.
-7. E2E in CI — the Playwright smoke flow from this pass is a ready-made first scenario.
+7. E2E in CI — the smoke flow is ready for it (see Not started).

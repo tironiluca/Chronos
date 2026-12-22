@@ -3,4 +3,4 @@ using MediatR;
 
 namespace Chronos.Application.Leave.Commands.RejectLeaveRequest;
 
-public record RejectLeaveRequestCommand(Guid LeaveRequestId, Guid ApproverId, string Reason) : IRequest<Result>;
+public record RejectLeaveRequestCommand(Guid CallerOrganizationId, Guid LeaveRequestId, Guid ApproverId, string Reason) : IRequest<Result>;

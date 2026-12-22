@@ -6,7 +6,6 @@ import { LeaveRequestListComponent } from './leave-request-list.component';
 // the current user's identity both come from the JWT, on both child components.
 @Component({
   selector: 'chronos-leave-requests-page',
-  standalone: true,
   imports: [LeaveRequestFormComponent, LeaveRequestListComponent],
   template: `
     <div class="page">

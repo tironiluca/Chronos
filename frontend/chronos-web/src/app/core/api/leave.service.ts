@@ -1,15 +1,16 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { apiResource } from './api-resource';
 import { CreateLeaveRequestPayload, LeaveRequestDto } from './leave.model';
 
 @Injectable({ providedIn: 'root' })
 export class LeaveService {
   private readonly http = inject(HttpClient);
 
-  // Always the caller's own organization -- the server derives it from the JWT, so there is
-  // no organizationId parameter here to get wrong.
+  // The caller's own requests, or the whole organization's for an Approver/Admin. The server
+  // decides from the JWT, so there is no parameter here to get wrong.
   leaveRequestsResource() {
-    return httpResource<LeaveRequestDto[]>(() => '/api/leave-requests');
+    return apiResource<LeaveRequestDto[]>(() => '/api/leave-requests');
   }
 
   create(payload: CreateLeaveRequestPayload) {

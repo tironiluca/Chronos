@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { apiResource } from './api-resource';
 import {
   AssignKanbanCardUserPayload,
   BoardDetailDto,
@@ -16,13 +17,13 @@ export class BoardService {
 
   // Always the caller's own organization -- same convention as LeaveService/DepartmentService.
   boardsResource() {
-    return httpResource<BoardDto[]>(() => '/api/boards');
+    return apiResource<BoardDto[]>(() => '/api/boards');
   }
 
-  // boardId() returning '' means "no board selected" -- httpResource skips the request when its
+  // boardId() returning '' means "no board selected" -- apiResource skips the request when its
   // reactive source function returns undefined, so a falsy id is mapped to undefined here.
   boardDetailResource(boardId: () => string | null) {
-    return httpResource<BoardDetailDto>(() => {
+    return apiResource<BoardDetailDto>(() => {
       const id = boardId();
       return id ? `/api/boards/${id}` : undefined;
     });

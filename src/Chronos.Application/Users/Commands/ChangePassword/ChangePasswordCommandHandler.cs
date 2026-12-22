@@ -23,9 +23,8 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
 
     public async Task<Result> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
     {
-        // Checked here, not just in ChangePasswordCommandValidator -- FluentValidation
-        // validators are registered in DI but nothing in this codebase wires them into a
-        // MediatR pipeline behavior, so validators never actually run against any command.
+        // Also enforced by ChangePasswordCommandValidator (via ValidationBehavior) before this
+        // handler runs; kept as defense in depth for callers that bypass the pipeline.
         if (request.NewPassword.Length < 8)
             return Result.Failure("Password must be at least 8 characters.");
         if (request.NewPassword == request.CurrentPassword)

@@ -8,6 +8,7 @@ import { UserService } from '../../core/api/user.service';
 import { GanttChartComponent, GanttDateChange, GanttProgressChange } from './gantt-chart.component';
 import { GanttTaskEditorComponent, TaskDependencyDraft } from './gantt-task-editor.component';
 import { Observable } from 'rxjs';
+import { errorMessage } from '../../shared/http-error';
 
 // Routed at /projects/:projectId/gantt (see app.routes.ts) -- projectId arrives via
 // withComponentInputBinding. Loads the project (GET /api/projects/{id}) and hands its tasks to
@@ -15,7 +16,6 @@ import { Observable } from 'rxjs';
 // to this project (Board.ProjectId), and each board links back here.
 @Component({
   selector: 'chronos-project-gantt-page',
-  standalone: true,
   imports: [GanttChartComponent, GanttTaskEditorComponent, RouterLink, IconComponent],
   template: `
     <div class="page">
@@ -232,7 +232,7 @@ export class ProjectGanttPageComponent {
     request.subscribe({
       next: () => this.resource.reload(),
       error: (err) => {
-        this.editError.set(typeof err?.error === 'string' ? err.error : fallbackError);
+        this.editError.set(errorMessage(err, fallbackError));
         this.resource.reload();
       }
     });
@@ -261,7 +261,7 @@ export class ProjectGanttPageComponent {
         },
         error: (err) => {
           this.submitting.set(false);
-          this.error.set(err?.error ?? 'Could not create task.');
+          this.error.set(errorMessage(err, 'Could not create task.'));
         }
       });
   }

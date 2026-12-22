@@ -60,6 +60,24 @@ public class LeaveRequestRepositoryTests : IDisposable
         result.Should().ContainSingle(l => l.OrganizationId == targetOrg);
     }
 
+    [Fact]
+    public async Task GetByRequesterAsync_ReturnsOnlyThatUsersRequests()
+    {
+        var repository = new LeaveRequestRepository(_context);
+        var organizationId = Guid.NewGuid();
+        var requesterId = Guid.NewGuid();
+
+        await repository.AddAsync(new LeaveRequest(organizationId, requesterId, LeaveType.Vacation,
+            new DateOnly(2026, 8, 10), new DateOnly(2026, 8, 17)));
+        await repository.AddAsync(new LeaveRequest(organizationId, Guid.NewGuid(), LeaveType.SickLeave,
+            new DateOnly(2026, 9, 1), new DateOnly(2026, 9, 5)));
+        await repository.SaveChangesAsync();
+
+        var result = await repository.GetByRequesterAsync(organizationId, requesterId);
+
+        result.Should().ContainSingle(l => l.RequesterId == requesterId);
+    }
+
     public void Dispose()
     {
         _context.Dispose();

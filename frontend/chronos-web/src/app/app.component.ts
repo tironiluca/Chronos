@@ -28,7 +28,6 @@ const NAV: NavItem[] = [
 // (login/register) render without any chrome.
 @Component({
   selector: 'app-root',
-  standalone: true,
   imports: [RouterOutlet, RouterLink, RouterLinkActive, IconComponent],
   template: `
     @if (authService.isAuthenticated()) {

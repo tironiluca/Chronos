@@ -1,12 +1,12 @@
 import { Component, inject, output, signal } from '@angular/core';
 import { LeaveService } from '../../core/api/leave.service';
 import { LeaveType } from '../../core/api/leave.model';
+import { errorMessage } from '../../shared/http-error';
 
 // Plain signal-bound form rather than Angular Signal Forms: kept intentionally simple so its
 // behaviour doesn't depend on an API surface still settling post-v22. Revisit once that's verified.
 @Component({
   selector: 'chronos-leave-request-form',
-  standalone: true,
   template: `
     <form class="form-stack" (submit)="onSubmit($event)">
       <label>
@@ -50,6 +50,15 @@ export class LeaveRequestFormComponent {
 
   onSubmit(event: Event): void {
     event.preventDefault();
+    if (!this.startDate() || !this.endDate()) {
+      this.error.set('Start and end date are required.');
+      return;
+    }
+    if (this.endDate() < this.startDate()) {
+      this.error.set('End date cannot precede start date.');
+      return;
+    }
+
     this.error.set(null);
     this.submitting.set(true);
 
@@ -59,11 +68,13 @@ export class LeaveRequestFormComponent {
       .subscribe({
         next: (id) => {
           this.submitting.set(false);
+          this.startDate.set('');
+          this.endDate.set('');
           this.created.emit(id);
         },
         error: (err) => {
           this.submitting.set(false);
-          this.error.set(err?.error ?? 'Request failed.');
+          this.error.set(errorMessage(err, 'Request failed.'));
         }
       });
   }

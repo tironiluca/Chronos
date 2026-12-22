@@ -2,10 +2,10 @@ import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { OrganizationService } from '../../core/organizations/organization.service';
+import { errorMessage } from '../../shared/http-error';
 
 @Component({
   selector: 'chronos-register-organization',
-  standalone: true,
   imports: [RouterLink, IconComponent],
   template: `
     <div class="auth-page">
@@ -71,7 +71,7 @@ export class RegisterOrganizationComponent {
       },
       error: (err) => {
         this.submitting.set(false);
-        this.error.set(err?.error ?? 'Registration failed. Check the organization code and try again.');
+        this.error.set(errorMessage(err, 'Registration failed. Check the organization code and try again.'));
       }
     });
   }

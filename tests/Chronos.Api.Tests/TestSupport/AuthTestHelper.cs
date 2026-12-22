@@ -12,6 +12,18 @@ public static class AuthTestHelper
 {
     public const string DefaultPassword = "TestPassword123";
 
+    // Registration requires an existing organization, so tests that register users need a real one.
+    public static async Task<Guid> CreateOrganizationAsync(HttpClient client)
+    {
+        var response = await client.PostAsJsonAsync("/api/organizations", new
+        {
+            Name = "Test Organization",
+            Code = Guid.NewGuid().ToString("N")[..12]
+        });
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<Guid>();
+    }
+
     public static async Task<string> RegisterAndLoginAsync(HttpClient client, Guid organizationId, string email = "employee@example.com")
     {
         await client.PostAsJsonAsync("/api/auth/register", new

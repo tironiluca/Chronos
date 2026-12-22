@@ -3,13 +3,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ProjectService } from '../../core/api/project.service';
 import { ProjectLoadGridComponent } from './project-load-grid.component';
 import { isoDate, quarterEnd, quarterLabel, quarterStart } from './iso-week';
+import { todayIso } from '../../shared/format';
 
 // Routed at /project-load (see app.routes.ts), behind authGuard. Multi-project calendar as a
 // project x ISO-week grid, paginated one quarter at a time. No department filter -- projects
 // aren't department-scoped -- only an optional project subset (empty selection = all projects).
 @Component({
   selector: 'chronos-project-load-page',
-  standalone: true,
   imports: [IconComponent, ProjectLoadGridComponent],
   template: `
     <div class="page">
@@ -88,7 +88,7 @@ export class ProjectLoadPageComponent {
   private readonly quarterOffset = signal(0);
   protected readonly selectedIds = signal<ReadonlySet<string>>(new Set());
 
-  private readonly start = computed(() => quarterStart(new Date(), this.quarterOffset()));
+  private readonly start = computed(() => quarterStart(new Date(`${todayIso()}T00:00:00Z`), this.quarterOffset()));
   protected readonly fromIso = computed(() => isoDate(this.start()));
   protected readonly toIso = computed(() => isoDate(quarterEnd(this.start())));
   protected readonly label = computed(() => quarterLabel(this.start()));

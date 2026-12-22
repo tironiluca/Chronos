@@ -21,6 +21,11 @@ public class LeaveRequestRepository : ILeaveRequestRepository
             .Where(l => l.OrganizationId == organizationId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<LeaveRequest>> GetByRequesterAsync(Guid organizationId, Guid requesterId, CancellationToken cancellationToken = default) =>
+        await _context.LeaveRequests
+            .Where(l => l.OrganizationId == organizationId && l.RequesterId == requesterId)
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default) =>
         await _context.LeaveRequests.AddAsync(leaveRequest, cancellationToken);
 

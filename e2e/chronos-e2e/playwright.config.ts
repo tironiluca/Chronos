@@ -12,9 +12,21 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } }
   ],
-  webServer: {
-    command: 'npm start --prefix ../../frontend/chronos-web',
-    url: 'http://localhost:4200',
-    reuseExistingServer: !process.env['CI']
-  }
+  // Both halves of the app; whichever is already running locally is reused. An API started from
+  // here gets its own SQLite file, so test data stays out of your chronos.db.
+  webServer: [
+    {
+      command: 'dotnet run --project ../../src/Chronos.Api',
+      url: 'http://localhost:5080/api/health',
+      env: { DatabaseProvider: 'Sqlite', ConnectionStrings__Sqlite: 'Data Source=chronos-e2e.db' },
+      timeout: 120_000,
+      reuseExistingServer: !process.env['CI']
+    },
+    {
+      command: 'npm start --prefix ../../frontend/chronos-web',
+      url: 'http://localhost:4200',
+      timeout: 120_000,
+      reuseExistingServer: !process.env['CI']
+    }
+  ]
 });
