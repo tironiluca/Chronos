@@ -3,4 +3,6 @@ using MediatR;
 
 namespace Chronos.Application.Leave.Queries.GetLeaveRequestsByOrganization;
 
-public record GetLeaveRequestsByOrganizationQuery(Guid OrganizationId) : IRequest<Result<IReadOnlyList<LeaveRequestDto>>>;
+// CallerCanReview (Approver/Admin) sees the whole organization; anyone else only their own requests.
+public record GetLeaveRequestsByOrganizationQuery(Guid OrganizationId, Guid CallerId, bool CallerCanReview)
+    : IRequest<Result<IReadOnlyList<LeaveRequestDto>>>;

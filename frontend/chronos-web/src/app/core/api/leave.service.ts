@@ -7,8 +7,8 @@ import { CreateLeaveRequestPayload, LeaveRequestDto } from './leave.model';
 export class LeaveService {
   private readonly http = inject(HttpClient);
 
-  // Always the caller's own organization -- the server derives it from the JWT, so there is
-  // no organizationId parameter here to get wrong.
+  // The caller's own requests, or the whole organization's for an Approver/Admin. The server
+  // decides from the JWT, so there is no parameter here to get wrong.
   leaveRequestsResource() {
     return apiResource<LeaveRequestDto[]>(() => '/api/leave-requests');
   }

@@ -150,10 +150,27 @@ public class LeaveRequestHandlersTests
             .Returns(new List<LeaveRequest> { leaveRequest });
         var handler = new GetLeaveRequestsByOrganizationQueryHandler(repository);
 
-        var result = await handler.Handle(new GetLeaveRequestsByOrganizationQuery(organizationId), CancellationToken.None);
+        var result = await handler.Handle(new GetLeaveRequestsByOrganizationQuery(organizationId, Guid.NewGuid(), CallerCanReview: true), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().ContainSingle(dto => dto.Type == "SickLeave" && dto.Status == "Pending");
+    }
+
+    [Fact]
+    public async Task GetLeaveRequestsByOrganization_ForCallerWhoCannotReview_ReturnsOnlyTheirOwn()
+    {
+        var organizationId = Guid.NewGuid();
+        var callerId = Guid.NewGuid();
+        var own = new LeaveRequest(organizationId, callerId, LeaveType.Vacation, new DateOnly(2026, 3, 1), new DateOnly(2026, 3, 3));
+        var repository = Substitute.For<ILeaveRequestRepository>();
+        repository.GetByRequesterAsync(organizationId, callerId, Arg.Any<CancellationToken>()).Returns(new List<LeaveRequest> { own });
+        var handler = new GetLeaveRequestsByOrganizationQueryHandler(repository);
+
+        var result = await handler.Handle(
+            new GetLeaveRequestsByOrganizationQuery(organizationId, callerId, CallerCanReview: false), CancellationToken.None);
+
+        result.Value.Should().ContainSingle(dto => dto.Id == own.Id);
+        await repository.DidNotReceive().GetByOrganizationAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -193,7 +210,7 @@ public class LeaveRequestHandlersTests
             });
         var handler = new GetLeaveRequestsByOrganizationQueryHandler(repository);
 
-        var result = await handler.Handle(new GetLeaveRequestsByOrganizationQuery(organizationId), CancellationToken.None);
+        var result = await handler.Handle(new GetLeaveRequestsByOrganizationQuery(organizationId, Guid.NewGuid(), CallerCanReview: true), CancellationToken.None);
 
         result.Value!.Select(dto => dto.StartDate).Should().BeInDescendingOrder();
     }

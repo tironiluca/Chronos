@@ -16,7 +16,11 @@ public class GetLeaveRequestsByOrganizationQueryHandler
     public async Task<Result<IReadOnlyList<LeaveRequestDto>>> Handle(
         GetLeaveRequestsByOrganizationQuery request, CancellationToken cancellationToken)
     {
-        var leaveRequests = await _leaveRequestRepository.GetByOrganizationAsync(request.OrganizationId, cancellationToken);
+        // Requests carry what colleagues shouldn't see: pending ones, sick leave, rejection reasons.
+        // Approved leave is shared through the availability query instead.
+        var leaveRequests = request.CallerCanReview
+            ? await _leaveRequestRepository.GetByOrganizationAsync(request.OrganizationId, cancellationToken)
+            : await _leaveRequestRepository.GetByRequesterAsync(request.OrganizationId, request.CallerId, cancellationToken);
 
         // Latest leave first; Id only breaks ties so the order is stable across requests.
         var dtos = leaveRequests

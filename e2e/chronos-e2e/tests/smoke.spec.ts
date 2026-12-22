@@ -29,13 +29,12 @@ test('a new organization can sign up, plan a project, track it on a board and re
     await page.waitForURL('**/leave');
   });
 
-  await test.step('request leave: pending, own name on it, and only cancellable', async () => {
+  await test.step('request leave: pending, and only cancellable', async () => {
     await page.getByLabel('From').fill('2030-08-12');
     await page.getByLabel('To', { exact: true }).fill('2030-08-16');
     await page.getByRole('button', { name: 'Request leave' }).click();
 
     const request = page.locator('.leave-row');
-    await expect(request).toContainText('Ada');
     await expect(request).toContainText('5 days');
     await expect(request).toContainText('Pending');
     await expect(request.getByRole('button')).toHaveText(['Cancel']);

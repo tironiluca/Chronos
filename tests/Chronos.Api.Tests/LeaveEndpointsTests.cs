@@ -106,6 +106,28 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
         body.Should().ContainSingle(); // only orgB's request, since the client is now logged in as orgB's user
     }
 
+    [Fact]
+    public async Task GetLeaveRequests_ShowsColleaguesRequestsOnlyToReviewers()
+    {
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "private-requester@example.com"));
+        var createResponse = await _client.PostAsJsonAsync("/api/leave-requests", new
+        {
+            Type = "SickLeave",
+            StartDate = new DateOnly(2026, 5, 1),
+            EndDate = new DateOnly(2026, 5, 2)
+        });
+        var leaveRequestId = await createResponse.Content.ReadFromJsonAsync<Guid>();
+
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "private-colleague@example.com"));
+        var seenByColleague = await _client.GetFromJsonAsync<List<LeaveResponse>>("/api/leave-requests");
+        UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "private-admin@example.com"));
+        var seenByAdmin = await _client.GetFromJsonAsync<List<LeaveResponse>>("/api/leave-requests");
+
+        seenByColleague.Should().BeEmpty();
+        seenByAdmin.Should().ContainSingle(r => r.Id == leaveRequestId);
+    }
+
     private record LeaveResponse(Guid Id, string Status, DateOnly StartDate);
 
     [Theory]

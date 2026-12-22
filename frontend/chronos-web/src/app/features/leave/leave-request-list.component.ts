@@ -35,7 +35,7 @@ import { errorMessage } from '../../shared/http-error';
               <span class="badge" [class]="'badge badge-' + request.status.toLowerCase()">{{ request.status }}</span>
             </div>
             <span class="item-meta">
-              @if (requesterName(request); as name) {
+              @if (canReview() && requesterName(request); as name) {
                 {{ name }} ·
               }
               {{ range(request.startDate, request.endDate) }} · {{ days(request.startDate, request.endDate) }}
@@ -74,7 +74,7 @@ import { errorMessage } from '../../shared/http-error';
           <li class="empty">
             <span class="empty-icon"><chronos-icon name="inbox" /></span>
             <strong>No leave requests yet</strong>
-            <p>Requests you submit show up here with their approval status.</p>
+            <p>{{ canReview() ? 'Requests from your organization show up here for approval.' : 'Requests you submit show up here with their approval status.' }}</p>
           </li>
         }
       }

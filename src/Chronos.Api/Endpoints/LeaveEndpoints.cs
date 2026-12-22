@@ -16,11 +16,13 @@ public static class LeaveEndpoints
     {
         var group = app.MapGroup("/api/leave-requests").WithTags("Leave").RequireAuthorization();
 
-        // Always the caller's own organization -- an authenticated user only ever sees their
-        // org's requests. Cross-org visibility for Admins is a documented follow-up, not done yet.
+        // Always the caller's own organization: all of it for Approvers/Admins, only their own
+        // requests for everyone else. Cross-org visibility for Admins is a documented follow-up,
+        // not done yet.
         group.MapGet("/", async (ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new GetLeaveRequestsByOrganizationQuery(user.GetOrganizationId()));
+            var result = await sender.Send(new GetLeaveRequestsByOrganizationQuery(
+                user.GetOrganizationId(), user.GetUserId(), user.IsApproverOrAdmin()));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
         });
 
