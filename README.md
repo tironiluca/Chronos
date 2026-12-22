@@ -103,14 +103,14 @@ a user into it. Like `/api/auth/register`, it's intentionally open with no invit
 step; fine for local dev, not for a real deployment (see `IMPLEMENTATION_PLAN.md`'s Known issues).
 
 JWT bearer tokens, issued by `POST /api/auth/login`. `POST /api/auth/register` self-registers
-into an existing `OrganizationId` (passed as a string and parsed explicitly in `AuthEndpoints.cs`,
-returning a clean `400` on a malformed GUID rather than an unhandled exception) as an `Employee`
+into an existing `OrganizationId` (passed as a string and parsed explicitly in `AuthEndpoints.cs`;
+a malformed GUID and an organization that doesn't exist are both a clean `400`) as an `Employee`
 (the only role self-registration can create). `GET /api/users?email=<email>` (`AdminOnly`) resolves
 an email to that user's id/role/department within the caller's own org — the id the endpoints
 below need, without direct DB access. `PATCH /api/users/{id}/role` (`AdminOnly` policy,
 body `{ "role": "Approver" }`) promotes/demotes a user within the caller's own organization — see
 `PromoteUserRoleCommandHandler`; it's currently the only path to an Approver/Admin account besides
-direct DB writes. Passwords are hashed with PBKDF2-SHA256 (`Pbkdf2PasswordHasher`, BCL only, no
+direct DB writes, which is also how an organization gets its first Admin. Passwords are hashed with PBKDF2-SHA256 (`Pbkdf2PasswordHasher`, BCL only, no
 extra dependency).
 
 `GET /api/users/me/rights` returns the caller's granular permission codes, resolved from a
@@ -142,17 +142,24 @@ fixed, non-secret dev/test value. Any other environment must supply it out-of-ba
 user-secrets set Jwt:SigningKey <value>` locally, a `Jwt__SigningKey` environment variable or Key
 Vault reference in real deployments); `Program.cs` fails fast at startup if it's missing.
 
-See `IMPLEMENTATION_PLAN.md` for known gaps and open items (validation pipeline, refresh tokens,
-registration, cross-org visibility).
+See `IMPLEMENTATION_PLAN.md` for known gaps and open items (refresh tokens, open registration,
+cross-org visibility).
 
 Frontend: `AuthService` holds the session as a signal (persisted to `localStorage`), `authInterceptor`
 attaches the bearer token to every request except `/api/auth/*`, `authGuard` protects routes.
-`LoginComponent` is routed at `/login`.
+`LoginComponent` is routed at `/login`. When the API answers `401` to a request that carried the
+token, the interceptor logs the user out: there is no refresh flow, so an expired token means
+logging in again.
+
+All GETs in `core/api` go through `apiResource` (`core/api/api-resource.ts`), not `httpResource`
+directly, because `httpResource`'s `value()` throws after a failed request and takes the page with
+it. Text for failed writes comes from `errorMessage(err, fallback)` (`shared/http-error.ts`).
 
 ## Projects / Gantt
 
 `POST /api/projects` creates a `Project` (`OrganizationId` from the token) — no extra authorization
-policy today, any authenticated user in the org can create one. `GET /api/projects` lists the
+policy today, any authenticated user in the org can create one. Codes are stored upper-case and
+are unique within an organization; reusing one is a `400`. `GET /api/projects` lists the
 caller's org's projects and `GET /api/projects/{id}` returns one; both return `ProjectDto` with its
 tasks inlined (each `GanttTaskDto` carries `Dependencies`, the predecessor task ids).
 `POST /api/projects/{id}/tasks`
@@ -194,7 +201,7 @@ same owned-collection modelling as `Project`/`GanttTask`, one level deeper. `POS
 creates a board (`ProjectId` optional — a board doesn't need to be linked to a Gantt project),
 seeded with the standard Kanban model (`To Do`/`In Progress`/`Done` columns, in that order) rather
 than starting empty — see `CreateBoardCommandHandler`;
-`GET /api/boards` lists the caller's org's boards; `GET /api/boards/{id}` returns one board with
+`GET /api/boards` lists the caller's org's boards by name; `GET /api/boards/{id}` returns one board with
 its columns and cards. `POST /api/boards/{id}/columns` adds a column; `POST
 /api/boards/{id}/columns/{columnId}/cards` adds a card to it (`GanttTaskId` optional, an
 unvalidated plain cross-reference like `GanttTask.ParentTaskId` — mirroring a Kanban card against
@@ -212,8 +219,8 @@ Frontend: `/boards` (`KanbanBoardsPageComponent` + `KanbanBoardComponent`). Card
 an assignee picker over `GET /api/users/directory` (any org member; id/display name/department only —
 email/role lookup via `GET /api/users?email=` stays `AdminOnly`). A board can be linked
 to a project when created; a linked board links to that project's Gantt page, and new cards on it
-can be linked to one of the project's tasks (shown on the card). `/boards?boardId=<id>` preselects
-a board — the Gantt page's "Linked Kanban boards" list uses it. Cards move between columns by
+can be linked to one of the project's tasks (shown on the card). The page opens on the first board;
+`/boards?boardId=<id>` preselects another — the Gantt page's "Linked Kanban boards" list uses it. Cards move between columns by
 drag-and-drop (native HTML5) or a "Move to…" select on each card (keyboard-accessible).
 
 ## Leave (ferie) workflow
@@ -221,13 +228,16 @@ drag-and-drop (native HTML5) or a "Move to…" select on each card (keyboard-acc
 `POST /api/leave-requests` (create, Pending; body is just `{ type, startDate, endDate }` — the
 server fills in organization/requester from the token) → `POST /api/leave-requests/{id}/approve`
 (`ApproverOrAdmin` only), `/reject` (`ApproverOrAdmin`, body `{ reason }`), or `/cancel`
-(requester or Admin). `GET /api/leave-requests` lists the caller's own organization. Domain
+(requester or Admin). All three only reach requests in the caller's own organization; any other id
+is "not found". `GET /api/leave-requests` lists the whole organization for an Approver/Admin and
+only their own requests for everyone else, latest first: pending, sick and rejected leave isn't
+colleagues' business, and approved leave is shared through `/availability`. Domain
 invariants (only a Pending request can be approved/rejected/cancelled) are enforced on
 `LeaveRequest` itself and surfaced as `400` rather than a `500` — see
 `ApproveLeaveRequestCommandHandler` for the try/catch-and-translate pattern reused by Reject/Cancel.
 
-Frontend: `LeaveRequestFormComponent` + `LeaveRequestListComponent` (approve/reject/cancel on
-Pending items), composed by `LeaveRequestsPageComponent`, routed at `/leave` behind `authGuard`.
+Frontend: `LeaveRequestFormComponent` + `LeaveRequestListComponent` (on Pending items,
+approve/reject for Approvers/Admins and cancel for the requester or an Admin), composed by `LeaveRequestsPageComponent`, routed at `/leave` behind `authGuard`.
 Neither component takes an identity input — both rely on the JWT via `authInterceptor`.
 
 ## Resource availability
@@ -353,13 +363,15 @@ item under Known issues in `IMPLEMENTATION_PLAN.md`.
 `.github/workflows/ci.yml` runs a `backend` job as a 3-way matrix (Sqlite, SqlServer, PostgreSql):
 the Sqlite leg runs everything except the `Container`-tagged tests; the other two legs run only
 their respective Testcontainers-backed repository tests (Docker is preinstalled on GitHub-hosted
-runners, no extra setup needed). A separate `frontend` job runs the Jest suite. E2E (Playwright)
-is not wired into CI yet -- it needs the API and a database running alongside the frontend dev
-server, which is more orchestration than this pass covers; run it locally for now.
+runners, no extra setup needed). A separate `frontend` job runs the Jest suite and a production
+build, which is the only step that type-checks templates. E2E (Playwright) is not wired into CI
+yet; run it locally for now.
 
-E2E:
+E2E (one smoke flow: sign up → leave → project/Gantt → board). Playwright starts the API, on its own
+SQLite file, and the dev server, or reuses the ones already running:
 ```
 cd e2e/chronos-e2e
 npm install
+npx playwright install chromium   # first time only
 npx playwright test
 ```
