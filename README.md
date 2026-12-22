@@ -3,6 +3,13 @@
 Intra-group tool for **Gantt scheduling, project tracking and leave (ferie) management**
 across multiple companies of the same group.
 
+## Contributing
+
+Contributions are welcome: start with [CONTRIBUTING.md](CONTRIBUTING.md) and the issues labelled
+[`good first issue`](https://github.com/tironiluca/Chronos/labels/good%20first%20issue) or
+[`help wanted`](https://github.com/tironiluca/Chronos/labels/help%20wanted). For questions see [SUPPORT.md](SUPPORT.md), and report
+vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+
 ## Architecture
 
 Clean Architecture / modular monolith. SOLID maps directly onto the layer boundaries:
