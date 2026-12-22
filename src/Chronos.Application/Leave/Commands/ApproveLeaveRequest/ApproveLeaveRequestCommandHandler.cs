@@ -15,7 +15,10 @@ public class ApproveLeaveRequestCommandHandler : IRequestHandler<ApproveLeaveReq
     public async Task<Result> Handle(ApproveLeaveRequestCommand request, CancellationToken cancellationToken)
     {
         var leaveRequest = await _leaveRequestRepository.GetByIdAsync(request.LeaveRequestId, cancellationToken);
-        if (leaveRequest is null)
+        // Same failure for "not found" and "belongs to another organization" -- roles are only
+        // meaningful inside the caller's own org, so an Approver/Admin elsewhere must neither act
+        // on this request nor learn that it exists.
+        if (leaveRequest is null || leaveRequest.OrganizationId != request.CallerOrganizationId)
             return Result.Failure($"Leave request '{request.LeaveRequestId}' was not found.");
 
         try

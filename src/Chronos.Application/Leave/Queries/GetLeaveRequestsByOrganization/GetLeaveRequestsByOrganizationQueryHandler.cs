@@ -18,7 +18,10 @@ public class GetLeaveRequestsByOrganizationQueryHandler
     {
         var leaveRequests = await _leaveRequestRepository.GetByOrganizationAsync(request.OrganizationId, cancellationToken);
 
+        // Latest leave first; Id only breaks ties so the order is stable across requests.
         var dtos = leaveRequests
+            .OrderByDescending(l => l.StartDate)
+            .ThenBy(l => l.Id)
             .Select(l => new LeaveRequestDto(
                 l.Id,
                 l.OrganizationId,

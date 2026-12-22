@@ -36,7 +36,7 @@ public class LeaveRequestHandlersTests
         repository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((LeaveRequest?)null);
         var handler = new ApproveLeaveRequestCommandHandler(repository);
 
-        var result = await handler.Handle(new ApproveLeaveRequestCommand(Guid.NewGuid(), Guid.NewGuid()), CancellationToken.None);
+        var result = await handler.Handle(new ApproveLeaveRequestCommand(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Contain("was not found");
@@ -51,7 +51,7 @@ public class LeaveRequestHandlersTests
         repository.GetByIdAsync(leaveRequest.Id, Arg.Any<CancellationToken>()).Returns(leaveRequest);
         var handler = new ApproveLeaveRequestCommandHandler(repository);
 
-        var result = await handler.Handle(new ApproveLeaveRequestCommand(leaveRequest.Id, Guid.NewGuid()), CancellationToken.None);
+        var result = await handler.Handle(new ApproveLeaveRequestCommand(leaveRequest.OrganizationId, leaveRequest.Id, Guid.NewGuid()), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         leaveRequest.Status.Should().Be(LeaveStatus.Approved);
@@ -68,7 +68,7 @@ public class LeaveRequestHandlersTests
         repository.GetByIdAsync(leaveRequest.Id, Arg.Any<CancellationToken>()).Returns(leaveRequest);
         var handler = new ApproveLeaveRequestCommandHandler(repository);
 
-        var result = await handler.Handle(new ApproveLeaveRequestCommand(leaveRequest.Id, Guid.NewGuid()), CancellationToken.None);
+        var result = await handler.Handle(new ApproveLeaveRequestCommand(leaveRequest.OrganizationId, leaveRequest.Id, Guid.NewGuid()), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         result.Error.Should().Contain("Pending");
@@ -84,7 +84,7 @@ public class LeaveRequestHandlersTests
         var handler = new RejectLeaveRequestCommandHandler(repository);
 
         var result = await handler.Handle(
-            new RejectLeaveRequestCommand(leaveRequest.Id, Guid.NewGuid(), "Understaffed that week"), CancellationToken.None);
+            new RejectLeaveRequestCommand(leaveRequest.OrganizationId, leaveRequest.Id, Guid.NewGuid(), "Understaffed that week"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         leaveRequest.Status.Should().Be(LeaveStatus.Rejected);
@@ -101,7 +101,7 @@ public class LeaveRequestHandlersTests
         var handler = new CancelLeaveRequestCommandHandler(repository);
 
         var result = await handler.Handle(
-            new CancelLeaveRequestCommand(leaveRequest.Id, leaveRequest.RequesterId, CallerIsAdmin: false), CancellationToken.None);
+            new CancelLeaveRequestCommand(leaveRequest.OrganizationId, leaveRequest.Id, leaveRequest.RequesterId, CallerIsAdmin: false), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         leaveRequest.Status.Should().Be(LeaveStatus.Cancelled);
@@ -117,7 +117,7 @@ public class LeaveRequestHandlersTests
         var handler = new CancelLeaveRequestCommandHandler(repository);
 
         var result = await handler.Handle(
-            new CancelLeaveRequestCommand(leaveRequest.Id, Guid.NewGuid(), CallerIsAdmin: false), CancellationToken.None);
+            new CancelLeaveRequestCommand(leaveRequest.OrganizationId, leaveRequest.Id, Guid.NewGuid(), CallerIsAdmin: false), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         leaveRequest.Status.Should().Be(LeaveStatus.Pending);
@@ -133,7 +133,7 @@ public class LeaveRequestHandlersTests
         var handler = new CancelLeaveRequestCommandHandler(repository);
 
         var result = await handler.Handle(
-            new CancelLeaveRequestCommand(leaveRequest.Id, Guid.NewGuid(), CallerIsAdmin: true), CancellationToken.None);
+            new CancelLeaveRequestCommand(leaveRequest.OrganizationId, leaveRequest.Id, Guid.NewGuid(), CallerIsAdmin: true), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
         leaveRequest.Status.Should().Be(LeaveStatus.Cancelled);
@@ -154,5 +154,47 @@ public class LeaveRequestHandlersTests
 
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().ContainSingle(dto => dto.Type == "SickLeave" && dto.Status == "Pending");
+    }
+
+    [Fact]
+    public async Task ReviewActions_ForRequestInAnotherOrganization_ReturnNotFoundAndDoNotSave()
+    {
+        var leaveRequest = new LeaveRequest(Guid.NewGuid(), Guid.NewGuid(), LeaveType.Vacation,
+            new DateOnly(2026, 8, 10), new DateOnly(2026, 8, 17));
+        var repository = Substitute.For<ILeaveRequestRepository>();
+        repository.GetByIdAsync(leaveRequest.Id, Arg.Any<CancellationToken>()).Returns(leaveRequest);
+        var otherOrganizationId = Guid.NewGuid();
+
+        var results = new[]
+        {
+            await new ApproveLeaveRequestCommandHandler(repository).Handle(
+                new ApproveLeaveRequestCommand(otherOrganizationId, leaveRequest.Id, Guid.NewGuid()), CancellationToken.None),
+            await new RejectLeaveRequestCommandHandler(repository).Handle(
+                new RejectLeaveRequestCommand(otherOrganizationId, leaveRequest.Id, Guid.NewGuid(), "No"), CancellationToken.None),
+            await new CancelLeaveRequestCommandHandler(repository).Handle(
+                new CancelLeaveRequestCommand(otherOrganizationId, leaveRequest.Id, Guid.NewGuid(), CallerIsAdmin: true), CancellationToken.None)
+        };
+
+        results.Should().OnlyContain(r => !r.IsSuccess && r.Error!.Contains("was not found"));
+        leaveRequest.Status.Should().Be(LeaveStatus.Pending);
+        await repository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetLeaveRequestsByOrganization_OrdersByLatestStartDateFirst()
+    {
+        var organizationId = Guid.NewGuid();
+        LeaveRequest StartingOn(DateOnly start) => new(organizationId, Guid.NewGuid(), LeaveType.Vacation, start, start);
+        var repository = Substitute.For<ILeaveRequestRepository>();
+        repository.GetByOrganizationAsync(organizationId, Arg.Any<CancellationToken>())
+            .Returns(new List<LeaveRequest>
+            {
+                StartingOn(new DateOnly(2026, 3, 1)), StartingOn(new DateOnly(2026, 8, 1)), StartingOn(new DateOnly(2026, 5, 1))
+            });
+        var handler = new GetLeaveRequestsByOrganizationQueryHandler(repository);
+
+        var result = await handler.Handle(new GetLeaveRequestsByOrganizationQuery(organizationId), CancellationToken.None);
+
+        result.Value!.Select(dto => dto.StartDate).Should().BeInDescendingOrder();
     }
 }

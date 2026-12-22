@@ -6,6 +6,7 @@ public class ApproveLeaveRequestCommandValidator : AbstractValidator<ApproveLeav
 {
     public ApproveLeaveRequestCommandValidator()
     {
+        RuleFor(x => x.CallerOrganizationId).NotEmpty();
         RuleFor(x => x.LeaveRequestId).NotEmpty();
         RuleFor(x => x.ApproverId).NotEmpty();
     }

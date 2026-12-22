@@ -36,19 +36,19 @@ public static class LeaveEndpoints
 
         group.MapPost("/{id:guid}/approve", async (Guid id, ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new ApproveLeaveRequestCommand(id, user.GetUserId()));
+            var result = await sender.Send(new ApproveLeaveRequestCommand(user.GetOrganizationId(), id, user.GetUserId()));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).RequireAuthorization("ApproverOrAdmin");
 
         group.MapPost("/{id:guid}/reject", async (Guid id, RejectLeaveRequestBody body, ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new RejectLeaveRequestCommand(id, user.GetUserId(), body.Reason));
+            var result = await sender.Send(new RejectLeaveRequestCommand(user.GetOrganizationId(), id, user.GetUserId(), body.Reason));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).RequireAuthorization("ApproverOrAdmin");
 
         group.MapPost("/{id:guid}/cancel", async (Guid id, ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new CancelLeaveRequestCommand(id, user.GetUserId(), user.IsAdmin()));
+            var result = await sender.Send(new CancelLeaveRequestCommand(user.GetOrganizationId(), id, user.GetUserId(), user.IsAdmin()));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         });
     }
