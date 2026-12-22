@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. **Security problems do not go here**: report them privately as
+        [SECURITY.md](https://github.com/tironiluca/Chronos/blob/main/SECURITY.md) describes.
+
+        Please leave out real names, e-mail addresses, keys and tokens, in the text and in screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Say which role you were signed in as (Employee, Approver, Admin).
+      placeholder: |
+        1. Open …
+        2. Click …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Leave requests
+        - Availability calendar
+        - Projects and Gantt
+        - Kanban boards
+        - Departments and users
+        - Sign-in and accounts
+        - Database or migrations
+        - Deployment and configuration
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and device for the web app; OS, .NET version and database (SQLite, SQL Server, PostgreSQL) for the API.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error message or console output
+      description: Remove any key, token or personal data first.
+      render: text
