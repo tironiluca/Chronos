@@ -56,9 +56,11 @@ export class LoginComponent {
         this.submitting.set(false);
         this.router.navigateByUrl('/leave');
       },
-      error: () => {
+      error: (err) => {
         this.submitting.set(false);
-        this.error.set('Invalid email or password.');
+        // Only a 401 is about the credentials -- don't send someone off to recheck their password
+        // because the API is unreachable.
+        this.error.set(err?.status === 401 ? 'Invalid email or password.' : 'Could not log in. Try again in a moment.');
       }
     });
   }
