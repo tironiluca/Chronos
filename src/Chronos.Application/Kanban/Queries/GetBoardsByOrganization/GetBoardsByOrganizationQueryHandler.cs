@@ -16,7 +16,10 @@ public class GetBoardsByOrganizationQueryHandler : IRequestHandler<GetBoardsByOr
     {
         var boards = await _boardRepository.GetByOrganizationAsync(request.CallerOrganizationId, cancellationToken);
 
+        // Ordered because the UI opens the first board by default; without it the database is free
+        // to return rows in a different order after any update.
         var dtos = boards
+            .OrderBy(b => b.Name, StringComparer.OrdinalIgnoreCase)
             .Select(b => new BoardDto(b.Id, b.OrganizationId, b.Name, b.ProjectId))
             .ToList();
 

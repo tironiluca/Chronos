@@ -36,7 +36,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PostTask_WithValidPayload_ReturnsCreated()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-owner-1@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-owner-1@example.com");
 
         var response = await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", new
         {
@@ -51,10 +51,10 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PostTask_ForProjectInAnotherOrganization_ReturnsBadRequest()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-owner-2@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-owner-2@example.com");
 
         // Switch to a different org's user.
-        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "task-intruder@example.com");
+        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "task-intruder@example.com");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", new
@@ -70,7 +70,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task GetTasks_ReturnsTasksCreatedForTheProject()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-owner-3@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-owner-3@example.com");
         await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", new
         {
             Name = "Install PLC",
@@ -88,7 +88,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PatchAssignee_WithUserInSameOrganization_ReturnsNoContent()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         var projectId = await AuthenticateAndCreateProjectAsync(organizationId, "task-owner-4@example.com");
         var taskResponse = await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", new
         {
@@ -115,7 +115,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PatchAssignee_WithUserInAnotherOrganization_ReturnsBadRequest()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         var projectId = await AuthenticateAndCreateProjectAsync(organizationId, "task-owner-5@example.com");
         var taskResponse = await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", new
         {
@@ -127,7 +127,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
 
         var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
         {
-            OrganizationId = Guid.NewGuid(),
+            OrganizationId = await AuthTestHelper.CreateOrganizationAsync(_client),
             Email = "task-outsider@example.com",
             DisplayName = "Task Outsider",
             Password = AuthTestHelper.DefaultPassword
@@ -155,7 +155,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PatchSchedule_ThenPatchProgress_PersistsBoth()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-editor-1@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-1@example.com");
         var taskId = await CreateTaskAsync(projectId, "Install PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
 
         var schedule = await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/schedule", new
@@ -176,7 +176,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PatchSchedule_WithEndBeforeStart_ReturnsBadRequest()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-editor-2@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-2@example.com");
         var taskId = await CreateTaskAsync(projectId, "Install PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
 
         var response = await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/schedule", new
@@ -191,7 +191,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PatchProgress_OutOfRange_ReturnsBadRequest()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-editor-3@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-3@example.com");
         var taskId = await CreateTaskAsync(projectId, "Install PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
 
         var response = await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/progress", new { ProgressPercent = 101 });
@@ -202,9 +202,9 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PatchSchedule_ForProjectInAnotherOrganization_ReturnsBadRequest()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-editor-4@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-4@example.com");
         var taskId = await CreateTaskAsync(projectId, "Install PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
-        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "task-editor-intruder@example.com");
+        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-intruder@example.com");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/schedule", new
@@ -219,7 +219,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PostDependency_ThenDelete_RoundTripsThroughTaskDependencies()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-editor-5@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-5@example.com");
         var design = await CreateTaskAsync(projectId, "Design", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
         var build = await CreateTaskAsync(projectId, "Build", new DateOnly(2026, 1, 12), new DateOnly(2026, 1, 20));
 
@@ -243,7 +243,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PostDependency_ThatWouldCreateACycle_ReturnsBadRequest()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-editor-6@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-6@example.com");
         var design = await CreateTaskAsync(projectId, "Design", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
         var build = await CreateTaskAsync(projectId, "Build", new DateOnly(2026, 1, 12), new DateOnly(2026, 1, 20));
         await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks/{build}/dependencies", new { PredecessorTaskId = design });
@@ -257,7 +257,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     [Fact]
     public async Task PostDependency_OnPredecessorFromAnotherProject_ReturnsBadRequest()
     {
-        var projectId = await AuthenticateAndCreateProjectAsync(Guid.NewGuid(), "task-editor-7@example.com");
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-7@example.com");
         var build = await CreateTaskAsync(projectId, "Build", new DateOnly(2026, 1, 12), new DateOnly(2026, 1, 20));
         var otherProjectId = await (await _client.PostAsJsonAsync("/api/projects", new
         {

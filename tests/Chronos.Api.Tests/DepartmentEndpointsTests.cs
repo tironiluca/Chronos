@@ -25,7 +25,7 @@ public class DepartmentEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task PostDepartment_AsAdmin_ReturnsCreated()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "admin-dept-1@example.com"));
 
         var response = await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
@@ -36,7 +36,7 @@ public class DepartmentEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task PostDepartment_AsPlainEmployee_ReturnsForbidden()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "employee-dept-1@example.com"));
 
         var response = await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
@@ -47,7 +47,7 @@ public class DepartmentEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task PostDepartment_WithDuplicateCodeInSameOrganization_ReturnsBadRequest()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "admin-dept-2@example.com"));
         await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
 
@@ -59,7 +59,7 @@ public class DepartmentEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task PostDepartment_WithNestedParent_ReturnsCreated()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "admin-dept-3@example.com"));
         var parentResponse = await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
         var parentId = await parentResponse.Content.ReadFromJsonAsync<Guid>();
@@ -77,8 +77,8 @@ public class DepartmentEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     [Fact]
     public async Task GetDepartments_OnlyReturnsTheCallersOwnOrganization()
     {
-        var orgA = Guid.NewGuid();
-        var orgB = Guid.NewGuid();
+        var orgA = await AuthTestHelper.CreateOrganizationAsync(_client);
+        var orgB = await AuthTestHelper.CreateOrganizationAsync(_client);
 
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, orgA, "admin-dept-a@example.com"));
         await _client.PostAsJsonAsync("/api/departments", new { Name = "Org A Dept", Code = "A1" });

@@ -5,6 +5,7 @@ namespace Chronos.Application.Projects;
 public interface IProjectRepository
 {
     Task<Project?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<Project?> GetByCodeAsync(Guid organizationId, string code, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Project>> GetByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
     // Same as GetByOrganizationAsync but eager-loads each Project's Tasks -- used by the

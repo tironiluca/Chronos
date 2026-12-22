@@ -52,7 +52,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_IncludesApprovedLeaveOverlappingRange()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         var (_, employeeToken) = await RegisterAsync(organizationId, "avail-employee-1@example.com");
         UseToken(employeeToken);
         var leaveResponse = await _client.PostAsJsonAsync("/api/leave-requests", new
@@ -76,7 +76,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_ExcludesPendingLeave()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         var (_, employeeToken) = await RegisterAsync(organizationId, "avail-employee-2@example.com");
         UseToken(employeeToken);
         var leaveResponse = await _client.PostAsJsonAsync("/api/leave-requests", new
@@ -97,7 +97,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_IncludesAssignedGanttTaskOverlappingRange()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         var (userId, token) = await RegisterAsync(organizationId, "avail-employee-3@example.com");
         UseToken(token);
         var projectResponse = await _client.PostAsJsonAsync("/api/projects", new
@@ -126,7 +126,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_WithDepartmentId_OnlyReturnsUsersInThatDepartment()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "avail-admin-1@example.com"));
         var departmentResponse = await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
         var departmentId = await departmentResponse.Content.ReadFromJsonAsync<Guid>();
@@ -148,12 +148,12 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_WithDepartmentInAnotherOrganization_ReturnsBadRequest()
     {
-        var otherOrgId = Guid.NewGuid();
+        var otherOrgId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, otherOrgId, "avail-admin-3@example.com"));
         var otherOrgDepartmentResponse = await _client.PostAsJsonAsync("/api/departments", new { Name = "Other Org Dept", Code = "OOD" });
         var otherOrgDepartmentId = await otherOrgDepartmentResponse.Content.ReadFromJsonAsync<Guid>();
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "avail-employee-4@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-4@example.com"));
 
         var response = await _client.GetAsync(
             AvailabilityUrl(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), departmentId: otherOrgDepartmentId));
@@ -164,7 +164,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_WithProjectInAnotherOrganization_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "avail-employee-5@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-5@example.com"));
         var otherOrgProjectResponse = await _client.PostAsJsonAsync("/api/projects", new
         {
             Name = "Other Org Project",
@@ -173,7 +173,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
         });
         var otherOrgProjectId = await otherOrgProjectResponse.Content.ReadFromJsonAsync<Guid>();
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "avail-employee-6@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-6@example.com"));
 
         var response = await _client.GetAsync(
             AvailabilityUrl(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), projectId: otherOrgProjectId));
@@ -184,7 +184,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_WithEndDateBeforeStartDate_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "avail-employee-7@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-7@example.com"));
 
         var response = await _client.GetAsync(AvailabilityUrl(new DateOnly(2026, 3, 31), new DateOnly(2026, 3, 1)));
 

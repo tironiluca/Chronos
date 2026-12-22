@@ -24,4 +24,18 @@ public class GetDepartmentsByOrganizationQueryHandlerTests
         result.IsSuccess.Should().BeTrue();
         result.Value.Should().ContainSingle(d => d.Id == department.Id && d.Code == "ENG");
     }
+
+    [Fact]
+    public async Task Handle_OrdersDepartmentsByNameIgnoringCase()
+    {
+        var organizationId = Guid.NewGuid();
+        var repository = Substitute.For<IDepartmentRepository>();
+        repository.GetByOrganizationAsync(organizationId, Arg.Any<CancellationToken>())
+            .Returns(new[] { new Department(organizationId, "Sales", "SAL"), new Department(organizationId, "engineering", "ENG") });
+        var handler = new GetDepartmentsByOrganizationQueryHandler(repository);
+
+        var result = await handler.Handle(new GetDepartmentsByOrganizationQuery(organizationId), CancellationToken.None);
+
+        result.Value!.Select(d => d.Name).Should().Equal("engineering", "Sales");
+    }
 }

@@ -18,6 +18,9 @@ public class ProjectRepository : IProjectRepository
             .Include(p => p.Tasks)
             .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
+    public Task<Project?> GetByCodeAsync(Guid organizationId, string code, CancellationToken cancellationToken = default) =>
+        _context.Projects.FirstOrDefaultAsync(p => p.OrganizationId == organizationId && p.Code == code, cancellationToken);
+
     public async Task<IReadOnlyList<Project>> GetByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default) =>
         await _context.Projects
             .Where(p => p.OrganizationId == organizationId)

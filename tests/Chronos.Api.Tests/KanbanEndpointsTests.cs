@@ -33,7 +33,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PostBoard_WithValidPayload_ReturnsCreated()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-owner-1@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-owner-1@example.com"));
 
         var response = await _client.PostAsJsonAsync("/api/boards", new { Name = "Line 3 Kanban", ProjectId = (Guid?)null });
 
@@ -43,7 +43,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PostBoard_WithProjectInAnotherOrganization_ReturnsBadRequest()
     {
-        var otherOrgToken = await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-other-owner@example.com");
+        var otherOrgToken = await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-other-owner@example.com");
         UseToken(otherOrgToken);
         var otherOrgProjectResponse = await _client.PostAsJsonAsync("/api/projects", new
         {
@@ -53,7 +53,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
         });
         var otherOrgProjectId = await otherOrgProjectResponse.Content.ReadFromJsonAsync<Guid>();
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-owner-2@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-owner-2@example.com"));
         var response = await _client.PostAsJsonAsync("/api/boards", new { Name = "Line 3 Kanban", ProjectId = otherOrgProjectId });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -62,10 +62,10 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task GetBoards_OnlyReturnsTheCallersOwnOrganization()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-org-a@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-org-a@example.com"));
         await CreateBoardAsync("Org A Board");
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-org-b@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-org-b@example.com"));
         await CreateBoardAsync("Org B Board");
 
         var response = await _client.GetAsync("/api/boards");
@@ -78,10 +78,10 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task GetBoardById_ForBoardInAnotherOrganization_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-owner-3@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-owner-3@example.com"));
         var boardId = await CreateBoardAsync();
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-intruder-1@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-intruder-1@example.com"));
         var response = await _client.GetAsync($"/api/boards/{boardId}");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -90,7 +90,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PostColumn_ThenPostCard_ThenGetBoard_ReturnsColumnWithCard()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-owner-4@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-owner-4@example.com"));
         var boardId = await CreateBoardAsync();
         var columnId = await CreateColumnAsync(boardId);
 
@@ -111,7 +111,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PatchAssignee_WithUserInSameOrganization_ReturnsNoContent()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "board-owner-5@example.com"));
         var boardId = await CreateBoardAsync();
         var columnId = await CreateColumnAsync(boardId);
@@ -140,7 +140,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PatchAssignee_WithUserInAnotherOrganization_ReturnsBadRequest()
     {
-        var organizationId = Guid.NewGuid();
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
         UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "board-owner-6@example.com"));
         var boardId = await CreateBoardAsync();
         var columnId = await CreateColumnAsync(boardId);
@@ -153,7 +153,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
 
         var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
         {
-            OrganizationId = Guid.NewGuid(),
+            OrganizationId = await AuthTestHelper.CreateOrganizationAsync(_client),
             Email = "board-outsider@example.com",
             DisplayName = "Outsider",
             Password = AuthTestHelper.DefaultPassword
@@ -176,7 +176,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PatchCardColumn_MovesCardToTargetColumn()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-mover-1@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-mover-1@example.com"));
         var boardId = await CreateBoardAsync();
         var todo = await CreateColumnAsync(boardId, "To Do", 0);
         var done = await CreateColumnAsync(boardId, "Done", 1);
@@ -196,7 +196,7 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PatchCardColumn_ToColumnOfAnotherBoard_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-mover-2@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-mover-2@example.com"));
         var boardId = await CreateBoardAsync();
         var todo = await CreateColumnAsync(boardId, "To Do", 0);
         var cardId = await CreateCardAsync(boardId, todo);
@@ -211,12 +211,12 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
     [Fact]
     public async Task PatchCardColumn_ForBoardInAnotherOrganization_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-mover-3@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-mover-3@example.com"));
         var boardId = await CreateBoardAsync();
         var todo = await CreateColumnAsync(boardId, "To Do", 0);
         var done = await CreateColumnAsync(boardId, "Done", 1);
         var cardId = await CreateCardAsync(boardId, todo);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, Guid.NewGuid(), "board-mover-intruder@example.com"));
+        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-mover-intruder@example.com"));
 
         var response = await _client.PatchAsJsonAsync(
             $"/api/boards/{boardId}/columns/{todo}/cards/{cardId}/column", new { TargetColumnId = done });

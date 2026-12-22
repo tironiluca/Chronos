@@ -42,7 +42,7 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task PostProject_WithValidPayload_ReturnsCreated()
     {
-        await AuthenticateAsync(Guid.NewGuid());
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client));
 
         var response = await _client.PostAsJsonAsync("/api/projects", new
         {
@@ -66,10 +66,10 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task GetProjects_ReturnsOnlyCallerOrganizationProjects_WithTasks()
     {
-        await AuthenticateAsync(Guid.NewGuid(), "project-lister-other@example.com");
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-lister-other@example.com");
         await CreateProjectAsync("Other Org Project", "OOP");
 
-        await AuthenticateAsync(Guid.NewGuid(), "project-lister@example.com");
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-lister@example.com");
         var projectId = await CreateProjectAsync("Line 3 Upgrade", "L3U");
         await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", new
         {
@@ -99,7 +99,7 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task GetProjectById_InCallerOrganization_ReturnsProject()
     {
-        await AuthenticateAsync(Guid.NewGuid(), "project-reader@example.com");
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-reader@example.com");
         var projectId = await CreateProjectAsync("Line 3 Upgrade", "L3U");
 
         var response = await _client.GetAsync($"/api/projects/{projectId}");
@@ -113,12 +113,46 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
     [Fact]
     public async Task GetProjectById_InAnotherOrganization_ReturnsBadRequest()
     {
-        await AuthenticateAsync(Guid.NewGuid(), "project-reader-owner@example.com");
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-reader-owner@example.com");
         var projectId = await CreateProjectAsync("Line 3 Upgrade", "L3U");
 
-        await AuthenticateAsync(Guid.NewGuid(), "project-reader-intruder@example.com");
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-reader-intruder@example.com");
         var response = await _client.GetAsync($"/api/projects/{projectId}");
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task PostProject_WithCodeAlreadyUsedInOrganization_ReturnsBadRequest()
+    {
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-duplicate@example.com");
+        await CreateProjectAsync("Line 3 Upgrade", "L3U");
+
+        var response = await _client.PostAsJsonAsync("/api/projects", new
+        {
+            Name = "Another project",
+            Code = " l3u ",
+            StartDate = new DateOnly(2026, 1, 1)
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await response.Content.ReadFromJsonAsync<string>()).Should().Contain("L3U");
+    }
+
+    [Fact]
+    public async Task PostProject_WithCodeUsedByAnotherOrganization_ReturnsCreated()
+    {
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-code-org-a@example.com");
+        await CreateProjectAsync("Line 3 Upgrade", "L3U");
+
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-code-org-b@example.com");
+        var response = await _client.PostAsJsonAsync("/api/projects", new
+        {
+            Name = "Line 3 Upgrade",
+            Code = "L3U",
+            StartDate = new DateOnly(2026, 1, 1)
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 }
