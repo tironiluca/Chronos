@@ -3,6 +3,7 @@ using MediatR;
 using Chronos.Api.Security;
 using Chronos.Application.Organizations.Commands.CreateDepartment;
 using Chronos.Application.Organizations.Queries.GetDepartmentsByOrganization;
+using Chronos.Application.Organizations;
 
 namespace Chronos.Api.Endpoints;
 
@@ -22,7 +23,7 @@ public static class DepartmentEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/departments/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
-        }).RequireAuthorization("AdminOnly");
+        }).ReturnsCreated().RequireAuthorization("AdminOnly");
 
         // Any authenticated user in the org may list its departments -- needed to populate
         // department filters/pickers (e.g. the resource-availability calendar), not just for Admins.
@@ -30,7 +31,7 @@ public static class DepartmentEndpoints
         {
             var result = await sender.Send(new GetDepartmentsByOrganizationQuery(user.GetOrganizationId()));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        });
+        }).ReturnsOk<IReadOnlyList<DepartmentDto>>();
     }
 
     public record CreateDepartmentBody(string Name, string Code, Guid? ParentDepartmentId);
