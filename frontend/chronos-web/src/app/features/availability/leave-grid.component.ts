@@ -1,5 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { ResourceAvailabilityDto } from '../../core/api/resource-availability.model';
+import { todayIso } from '../../shared/format';
 
 interface DayColumn {
   date: string; // ISO date
@@ -188,7 +189,7 @@ function leaveDaysFor(entry: ResourceAvailabilityDto, columns: DayColumn[]): Set
   `
 })
 export class LeaveGridComponent {
-  protected readonly today = isoDate(new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())));
+  protected readonly today = todayIso();
 
   availability = input.required<ResourceAvailabilityDto[]>();
   monthStart = input.required<string>(); // ISO date, first day of the visible month

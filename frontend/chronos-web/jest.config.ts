@@ -3,6 +3,9 @@
 import type { Config } from 'jest';
 import { createCjsPreset } from 'jest-preset-angular/presets/index.js';
 
+// Pinned so date tests mean the same everywhere: in UTC (CI) a UTC/local mix-up is invisible.
+process.env['TZ'] = 'Europe/Rome';
+
 export default {
   ...createCjsPreset(),
   // Extends the preset's own pattern (which already exempts .mjs and @angular/common/locales)

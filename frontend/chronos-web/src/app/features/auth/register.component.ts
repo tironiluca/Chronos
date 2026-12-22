@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { errorMessage } from '../../shared/http-error';
 
 @Component({
   selector: 'chronos-register',
@@ -86,7 +87,7 @@ export class RegisterComponent {
         },
         error: (err) => {
           this.submitting.set(false);
-          this.error.set(err?.error ?? 'Registration failed. Check the organization ID and try again.');
+          this.error.set(errorMessage(err, 'Registration failed. Check the organization ID and try again.'));
         }
       });
   }

@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { apiResource } from './api-resource';
 import { ResourceAvailabilityDto } from './resource-availability.model';
 
 export interface ResourceAvailabilityParams {
@@ -12,11 +12,11 @@ export interface ResourceAvailabilityParams {
 @Injectable({ providedIn: 'root' })
 export class ResourceAvailabilityService {
   // Reactive source re-fetches whenever departmentId/projectId/from/to change (e.g. on month
-  // navigation or filter change) -- same httpResource pattern as ProjectService. organizationId
+  // navigation or filter change) -- same apiResource pattern as ProjectService. organizationId
   // is never a param: the server derives the caller's org from the JWT (see
   // ResourceAvailabilityEndpoints).
   availabilityResource(params: () => ResourceAvailabilityParams) {
-    return httpResource<ResourceAvailabilityDto[]>(() => {
+    return apiResource<ResourceAvailabilityDto[]>(() => {
       const p = params();
       const search = new URLSearchParams({ from: p.from, to: p.to });
       if (p.departmentId) search.set('departmentId', p.departmentId);

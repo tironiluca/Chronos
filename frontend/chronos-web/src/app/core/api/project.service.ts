@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, httpResource } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
+import { apiResource } from './api-resource';
 import {
   AddGanttTaskDependencyPayload,
   AssignGanttTaskUserPayload,
@@ -17,14 +18,13 @@ export class ProjectService {
   // Always the caller's own organization; each project carries its tasks inline (see
   // ProjectDto server-side), which is what the project x ISO-week load grid buckets.
   projectsResource() {
-    return httpResource<ProjectDto[]>(() => '/api/projects');
+    return apiResource<ProjectDto[]>(() => '/api/projects');
   }
 
-  // httpResource (stable in Angular 22): exposes .value() / .isLoading() / .error() as signals
-  // and re-fetches automatically whenever the reactive projectId source changes. A null/empty id
-  // maps to undefined, which httpResource treats as "don't fetch".
+  // Re-fetches automatically whenever the reactive projectId source changes. A null/empty id maps
+  // to undefined, which apiResource treats as "don't fetch".
   projectResource(projectId: () => string | null) {
-    return httpResource<ProjectDto>(() => {
+    return apiResource<ProjectDto>(() => {
       const id = projectId();
       return id ? `/api/projects/${id}` : undefined;
     });

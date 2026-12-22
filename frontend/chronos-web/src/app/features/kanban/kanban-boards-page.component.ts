@@ -3,6 +3,7 @@ import { Component, computed, inject, input, linkedSignal, signal } from '@angul
 import { BoardService } from '../../core/api/board.service';
 import { KanbanBoardComponent } from './kanban-board.component';
 import { ProjectPickerComponent } from '../projects/project-picker.component';
+import { errorMessage } from '../../shared/http-error';
 
 // Routed at /boards (see app.routes.ts), behind authGuard. Boards may stand alone
 // (Board.ProjectId optional, per the resource-availability epic's settled design), so the
@@ -55,6 +56,9 @@ import { ProjectPickerComponent } from '../projects/project-picker.component';
       @if (resource.isLoading() && !resource.value()) {
         <p class="empty-state">Loading boards…</p>
       }
+      @if (resource.error()) {
+        <p class="error">Could not load boards.</p>
+      }
       <ul class="chips" aria-label="Boards">
         @for (board of resource.value(); track board.id) {
           <li>
@@ -67,7 +71,7 @@ import { ProjectPickerComponent } from '../projects/project-picker.component';
             </button>
           </li>
         } @empty {
-          @if (!resource.isLoading()) {
+          @if (!resource.isLoading() && !resource.error()) {
             <li class="card empty no-boards">
               <span class="empty-icon"><chronos-icon name="boards" /></span>
               <strong>No boards yet</strong>
@@ -116,7 +120,7 @@ export class KanbanBoardsPageComponent {
   // Same pattern as the projects page: the form hides behind "New board" once boards exist.
   protected readonly showForm = signal(false);
   protected readonly formVisible = computed(
-    () => this.showForm() || (!this.resource.isLoading() && (this.resource.value() ?? []).length === 0)
+    () => this.showForm() || this.resource.value()?.length === 0
   );
 
   onCreateBoard(event: Event): void {
@@ -138,7 +142,7 @@ export class KanbanBoardsPageComponent {
       },
       error: (err) => {
         this.submitting.set(false);
-        this.error.set(err?.error ?? 'Could not create board.');
+        this.error.set(errorMessage(err, 'Could not create board.'));
       }
     });
   }

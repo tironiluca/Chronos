@@ -9,9 +9,10 @@ function isoDate(date: Date): string {
   return date.toISOString().slice(0, 10);
 }
 
+// Month arithmetic is in UTC, but which month is "current" comes from the user's local date.
 function firstOfMonth(offsetMonths: number): Date {
   const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + offsetMonths, 1));
+  return new Date(Date.UTC(now.getFullYear(), now.getMonth() + offsetMonths, 1));
 }
 
 function lastOfMonth(monthStart: Date): Date {

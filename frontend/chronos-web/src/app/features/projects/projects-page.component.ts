@@ -3,10 +3,8 @@ import { RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { ProjectDto } from '../../core/api/project.model';
 import { ProjectService } from '../../core/api/project.service';
-
-function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+import { todayIso } from '../../shared/format';
+import { errorMessage } from '../../shared/http-error';
 
 // Routed at /projects (see app.routes.ts), behind authGuard. Entry point to each project's
 // Gantt page -- before this there was no UI route that led to /projects/:id/gantt at all.
@@ -81,7 +79,7 @@ function todayIso(): string {
             @for (i of [1, 2, 3]; track i) {
               <div class="project-card"><div class="skeleton" style="height: 88px"></div></div>
             }
-          } @else {
+          } @else if (!resource.error()) {
             <div class="card empty span-all">
               <span class="empty-icon"><chronos-icon name="projects" /></span>
               <strong>No projects yet</strong>
@@ -191,7 +189,7 @@ export class ProjectsPageComponent {
   // the fold on phones; with no projects yet it's the only useful thing on the page.
   protected readonly showForm = signal(false);
   protected readonly formVisible = computed(
-    () => this.showForm() || (!this.resource.isLoading() && (this.resource.value() ?? []).length === 0)
+    () => this.showForm() || this.resource.value()?.length === 0
   );
 
   // Average task progress; 0 for a project without tasks.
@@ -219,7 +217,7 @@ export class ProjectsPageComponent {
       },
       error: (err) => {
         this.submitting.set(false);
-        this.error.set(err?.error ?? 'Could not create project.');
+        this.error.set(errorMessage(err, 'Could not create project.'));
       }
     });
   }
