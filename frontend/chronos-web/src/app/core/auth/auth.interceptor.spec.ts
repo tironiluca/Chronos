@@ -47,16 +47,20 @@ describe('authInterceptor', () => {
     return outcome;
   }
 
-  it('attaches the token to API requests but not to the auth endpoints', () => {
-    http.get('/api/projects').subscribe();
-    http.post('/api/auth/login', {}).subscribe();
+  it.each(['/api/projects', '/api/auth/change-password'])('attaches the token to %s', (url) => {
+    http.post(url, {}).subscribe();
 
-    const api = httpMock.expectOne('/api/projects');
-    const login = httpMock.expectOne('/api/auth/login');
-    expect(api.request.headers.get('Authorization')).toBe('Bearer jwt-token');
-    expect(login.request.headers.has('Authorization')).toBe(false);
-    api.flush([]);
-    login.flush({});
+    const req = httpMock.expectOne(url);
+    expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-token');
+    req.flush(null);
+  });
+
+  it.each(['/api/auth/login', '/api/auth/register'])('sends %s without the token', (url) => {
+    http.post(url, {}).subscribe();
+
+    const req = httpMock.expectOne(url);
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush(null);
   });
 
   it('ends the session once when the API rejects the token, and still reports the error', () => {

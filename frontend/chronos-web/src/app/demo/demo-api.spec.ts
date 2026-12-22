@@ -62,6 +62,13 @@ describe('demo', () => {
     });
   });
 
+  it('has no password to change, and says so', () => {
+    expect(call(state.users[0].id, 'POST', '/api/auth/change-password', {})).toEqual({
+      status: 400,
+      body: expect.stringContaining('no passwords')
+    });
+  });
+
   it('keeps dependencies free of cycles', () => {
     expect(call('ada', 'POST', '/api/projects/prj-l3u/tasks/l3u-survey/dependencies', { predecessorTaskId: 'l3u-plc' })).toEqual({
       status: 400,

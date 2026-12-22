@@ -10,6 +10,11 @@ export interface RegisterPayload {
   password: string;
 }
 
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export type UserRole = 'Employee' | 'Approver' | 'Admin';
 
 export interface LoginResult {

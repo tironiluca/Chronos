@@ -34,7 +34,8 @@ replacement — `User.Role`, role promotion, and JWT role claims are unaffected.
 
 `POST /api/auth/change-password` (authenticated) rotates a user's password: it blocks reuse of the
 last 5 passwords via a `PasswordHistory` table (one row per superseded hash) and records the new
-supersession on each change.
+supersession on each change. The web app's page for it is `/change-password`, next to *Log out*. The
+token stays valid after a change, here and on any other device, until it expires.
 
 `POST /api/departments` (`AdminOnly`, scoped to the caller's own org) creates a `Department`
 (optionally nested under another via `ParentDepartmentId`); `GET /api/departments` lists the

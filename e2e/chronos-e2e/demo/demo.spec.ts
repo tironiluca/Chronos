@@ -40,7 +40,8 @@ const pages: [route: string, content: string][] = [
   ['projects/prj-l3u/gantt', 'Commissioning tests'],
   ['boards', 'Panel 2 wiring'],
   ['project-load', 'Warehouse move'],
-  ['departments', 'Automation']
+  ['departments', 'Automation'],
+  ['change-password', 'New password again']
 ];
 
 for (const [route, content] of pages) {

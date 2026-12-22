@@ -58,6 +58,9 @@ const NAV: NavItem[] = [
               <span class="user-name">{{ authService.displayName() }}</span>
               <span class="user-role">{{ authService.role() }}</span>
             </span>
+            <a class="btn btn-ghost btn-icon" routerLink="/change-password" title="Change password" aria-label="Change password">
+              <chronos-icon name="lock" [size]="18" />
+            </a>
             <button type="button" class="btn-ghost btn-icon" title="Log out" aria-label="Log out" (click)="authService.logout()">
               <chronos-icon name="logout" [size]="18" />
             </button>
@@ -113,6 +116,11 @@ const NAV: NavItem[] = [
                   <chronos-icon class="sheet-chevron" name="chevron-right" [size]="18" />
                 </a>
               }
+              <a class="sheet-link" routerLink="/change-password" routerLinkActive="active" (click)="moreOpen.set(false)">
+                <span class="icon-tile"><chronos-icon name="lock" [size]="18" /></span>
+                <span>Change password</span>
+                <chronos-icon class="sheet-chevron" name="chevron-right" [size]="18" />
+              </a>
             </div>
             <button type="button" class="btn-danger btn-block" (click)="logout()">
               <chronos-icon name="logout" [size]="18" /> Log out
@@ -145,6 +153,7 @@ export class AppComponent {
 
   protected readonly currentTitle = computed(() => {
     const url = this.url();
+    if (url.startsWith('/change-password')) return 'Change password';
     return NAV.find((item) => url.startsWith(item.path))?.label ?? '';
   });
 

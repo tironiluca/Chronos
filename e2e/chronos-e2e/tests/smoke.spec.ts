@@ -69,4 +69,22 @@ test('a new organization can sign up, plan a project, track it on a board and re
     const done = page.locator('.kanban-column').filter({ has: page.getByRole('heading', { name: 'Done' }) });
     await expect(done.locator('.kanban-card')).toContainText('Order parts');
   });
+
+  await test.step('change the password: still signed in, and the new one works', async () => {
+    const newPassword = 'staple-battery-horse';
+    await page.getByRole('link', { name: 'Change password' }).click();
+    await page.getByLabel('Current password').fill(password);
+    await page.getByLabel('New password', { exact: true }).fill(newPassword);
+    await page.getByLabel('New password again').fill(newPassword);
+    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByRole('status')).toHaveText('Your password is changed.');
+
+    await page.goto('/leave');
+    await expect(page.locator('.leave-row')).toHaveCount(1);
+    await page.getByRole('button', { name: 'Log out' }).click();
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password').fill(newPassword);
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.waitForURL('**/leave');
+  });
 });

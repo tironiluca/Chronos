@@ -4,7 +4,8 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   retries: process.env['CI'] ? 2 : 0,
-  reporter: 'html',
+  // In CI the job's log has to say what failed; the HTML report is an artifact there.
+  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'html',
   use: {
     baseURL: 'http://localhost:4200',
     trace: 'on-first-retry'
