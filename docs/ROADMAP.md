@@ -29,3 +29,7 @@ What is known to be missing and what comes next. What is done is in the
 - Refresh-token flow on the frontend (expired JWT = logged out, no silent renewal).
 - Invite/verification gating for org + user self-registration.
 - Renaming/deleting tasks, cards, columns and boards (create/edit/move only so far).
+- frappe-gantt from 0.6 to 1.4 or later, once 1.4 (December 2026) has settled. Not to a version in
+  between: 0.9 has other file names, so the build fails, and 1.2.2 saves the end of some tasks a day
+  early when they are dragged in the week view (61 days long, for one; 1.3 has the same code). From
+  1.0 it can be imported instead of loaded as a global script.

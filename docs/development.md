@@ -164,3 +164,7 @@ Things that cost time once and don't have to again.
   `<select>`s, so drag it by `.kanban-card-title`. Boards start with three default columns.
 - Vercel container services build with **the Dockerfile's own directory** as context, not the
   service `root`, hence `src/Dockerfile`.
+- *Application exited with code 139 (SIGSEGV)* on Vercel is usually an unhandled exception at startup,
+  not a memory fault: .NET ends with `abort()`, which gives 139 instead of 134 for a container's
+  process 1. The API migrates the database before it starts, so an unreachable one (a paused Supabase
+  project) does it.
