@@ -1,3 +1,4 @@
+using Chronos.Api;
 using System.Text;
 using System.Text.Json.Serialization;
 using Chronos.Api.Endpoints;
@@ -72,7 +73,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(ApiDocumentation.Configure);
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy => policy
@@ -106,7 +107,8 @@ app.UseAuthorization();
 app.MapGet("/api/health", async (Chronos.Infrastructure.Persistence.ChronosDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new { status = "ok", database = "ok" })
-        : Results.Json(new { status = "degraded", database = "unreachable" }, statusCode: StatusCodes.Status503ServiceUnavailable));
+        : Results.Json(new { status = "degraded", database = "unreachable" }, statusCode: StatusCodes.Status503ServiceUnavailable))
+    .WithTags("Health");
 
 app.MapAuthEndpoints();
 app.MapOrganizationEndpoints();

@@ -124,7 +124,7 @@ public class BoardRepositoryTests : IDisposable
     private ChronosDbContext NewContext() =>
         new(new DbContextOptionsBuilder<ChronosDbContext>().UseSqlite(_connection).Options);
 
-    // Regression coverage for the resource-availability query (see IMPLEMENTATION_PLAN.md), which
+    // Regression coverage for the resource-availability query (see docs/ARCHITECTURE.md), which
     // needs every board's columns/cards loaded across a whole organization in one call.
     [Fact]
     public async Task GetDetailedByOrganizationAsync_EagerLoadsColumnsAndCardsAcrossAllBoardsInTheOrganization()

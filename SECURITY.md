@@ -32,9 +32,7 @@ Especially welcome:
 - acting as another user by changing an id in a request;
 - passwords, tokens or keys leaking into responses or logs.
 
-
-The items under *Known issues* in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) are already known, so
-there is no need to report them.
+The [known issues](docs/ROADMAP.md#known-issues) in the roadmap don't need a report.
 
 Out of scope: the hosting platforms themselves (Supabase, Vercel, GitHub), denial of service by volume,
 and findings that need a compromised device, administrator account or server.

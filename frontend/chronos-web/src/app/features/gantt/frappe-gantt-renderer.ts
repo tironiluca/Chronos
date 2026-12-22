@@ -43,7 +43,7 @@ export function frappeEndToIsoDate(end: Date): string {
   return toNearestIsoDate(new Date(end.getTime() + 1000 - DAY_MS));
 }
 
-// Adapter around Frappe Gantt (MIT license -- see README for the library choice rationale).
+// Adapter around Frappe Gantt (MIT license -- see docs/ARCHITECTURE.md for the library choice rationale).
 // Kept deliberately thin: all Frappe-specific mapping lives here, nowhere else.
 @Injectable()
 export class FrappeGanttRenderer implements IGanttRenderer {

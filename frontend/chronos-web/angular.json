@@ -23,7 +23,12 @@
               "node_modules/frappe-gantt/dist/frappe-gantt.css",
               "src/styles.scss"
             ],
-            "assets": [],
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ],
             "scripts": [
               "node_modules/frappe-gantt/dist/frappe-gantt.min.js"
             ]
@@ -42,6 +47,22 @@
             "development": {
               "optimization": false,
               "sourceMap": true
+            },
+            "demo": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kb",
+                  "maximumError": "1mb"
+                }
+              ],
+              "outputHashing": "all",
+              "fileReplacements": [
+                {
+                  "replace": "src/app/demo/demo.ts",
+                  "with": "src/app/demo/demo.on.ts"
+                }
+              ]
             }
           },
           "defaultConfiguration": "production"
@@ -54,6 +75,9 @@
             },
             "development": {
               "buildTarget": "chronos-web:build:development"
+            },
+            "demo": {
+              "buildTarget": "chronos-web:build:development,demo"
             }
           },
           "defaultConfiguration": "development"

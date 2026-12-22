@@ -19,7 +19,7 @@ public static class OrganizationEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/organizations/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
-        });
+        }).ReturnsCreated();
     }
 
     public record RegisterOrganizationBody(string Name, string Code);

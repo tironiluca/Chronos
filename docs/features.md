@@ -1,0 +1,70 @@
+# Features
+
+Every page of the app and the rules behind it. The matching endpoints are in [api.md](api.md). To
+click through it yourself, open the [demo](https://tironiluca.github.io/Chronos/demo/): its box in the
+corner switches between an Admin, an Approver and Employees.
+
+## Projects
+
+The list shows each project with its status, number of tasks and overall progress. Opening one shows
+its Gantt chart and, below it, the tasks in order of start date.
+
+- Drag a bar to reschedule a task, its end to change the length, its handle to set the progress. The
+  same fields can be edited in the task list, along with the assignee and the dependencies.
+- A task can depend on others in the same project. A dependency that would make a circle is refused.
+- Dependencies inform, they don't enforce: dragging a bar on the chart takes its dependent tasks
+  along, while changing dates in the list moves that task only.
+- A project's code is unique in the organization.
+
+## Project load
+
+One row per project and one column per week of the quarter; a cell counts the tasks running that
+week. Chips narrow the rows to the projects you pick.
+
+## Boards
+
+A board starts with *To Do*, *In Progress* and *Done*, and takes more columns. Drag a card to another
+column or use its *Move to…* list. A card can have an assignee.
+
+A board can belong to a project. Its cards can then point at the project's tasks, and the board and
+the project link to each other.
+
+## Leave
+
+Vacation, sick leave, unpaid leave or compensatory time, for a range of days.
+
+- A request starts as *Pending*. An Approver or Admin approves it, or rejects it with a reason.
+- The requester, or an Admin, can cancel it while it is pending.
+- Employees see their own requests. Approvers and Admins see the whole organization's.
+
+## Availability
+
+One row per person and one column per day of the month, marked where they are on approved leave.
+Pending requests don't show. Picking a department includes the departments under it; picking a project
+keeps only the people with tasks or cards in it.
+
+## Organizations and roles
+
+Each company in the group is an organization, and nobody reads or changes another one's data.
+Departments can be nested, and a person belongs to at most one.
+
+| | Employee | Approver | Admin |
+|---|:-:|:-:|:-:|
+| Projects, tasks, boards, cards | ✓ | ✓ | ✓ |
+| Request leave, cancel their own | ✓ | ✓ | ✓ |
+| See, approve and reject everyone's leave | | ✓ | ✓ |
+| Cancel anyone's pending request | | | ✓ |
+| Create departments, set roles and departments | | | ✓ |
+
+Setting a person's role or department is only possible [through the API](api.md#accounts-and-access)
+so far.
+
+## Screenshots
+
+All names are invented.
+
+| | |
+|---|---|
+| ![The availability page: a month of approved leave, one row per person](screenshots/availability.png) Availability | ![A Kanban board linked to a project, with three columns of cards](screenshots/board.png) Board |
+| ![Leave requests with approve and reject buttons, as an Admin sees them](screenshots/leave.png) Leave | ![Tasks per project and week of the quarter](screenshots/project-load.png) Project load |
+| ![The Gantt page in the dark theme](screenshots/gantt-dark.png) Dark theme | ![The projects list on a phone, with the tab bar below](screenshots/phone.png) Phone |

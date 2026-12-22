@@ -3,7 +3,7 @@ using Chronos.Domain.Common;
 namespace Chronos.Domain.Kanban;
 
 // A Kanban board for tracking work. ProjectId is optional -- a department board doesn't need to
-// be linked to a Gantt project (see IMPLEMENTATION_PLAN.md's resource-availability epic).
+// be linked to a Gantt project (see docs/ARCHITECTURE.md's resource-availability section).
 public class Board : AggregateRoot
 {
     private readonly List<KanbanColumn> _columns = new();

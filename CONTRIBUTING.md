@@ -1,7 +1,7 @@
 # Contributing to Chronos
 
 Thanks for helping. This page covers how to get set up, what a change needs and how it gets merged. The
-[README](README.md) explains the architecture and each feature.
+[documentation](docs/README.md) explains the architecture and each feature.
 
 ## Before you start
 
@@ -11,7 +11,7 @@ Thanks for helping. This page covers how to get set up, what a change needs and 
   issue that you are taking one.
 - For anything else, open an issue first and describe what you want to change. An idea you are unsure
   about can start in [Discussions](https://github.com/tironiluca/Chronos/discussions).
-- [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) lists what is done, the known issues and the next steps.
+- The [roadmap](docs/ROADMAP.md) lists the known issues and the next steps.
 - Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 - Security problems are not reported in issues: see [SECURITY.md](SECURITY.md).
 
@@ -61,17 +61,20 @@ npx playwright test
 
 - **Branch** from `main`, and keep one concern per pull request.
 - **Layers**: `Domain` depends on nothing, `Application` only on `Domain`, and the database code stays in
-  `Infrastructure`. See *Architecture* in the [README](README.md#architecture).
+  `Infrastructure`. See [Architecture](docs/ARCHITECTURE.md).
 - **Three databases**: every query has to work on SQLite, SQL Server and PostgreSQL, so avoid
-  provider-specific SQL. A model change needs a migration for **each** of the three; the README has the
-  [commands](README.md#migrations).
+  provider-specific SQL. A model change needs a migration for **each** of the three
+  ([commands](docs/development.md#migrations)).
 - **Who is calling** comes from the token, never from the request body, and a query never leaves the
   caller's organization.
 - **Frontend reads** go through `apiResource` (`core/api/api-resource.ts`), and the text for a failed
   write comes from `errorMessage` (`shared/http-error.ts`).
 - **Tests**: add or update them with the change. A new endpoint needs an API test, including who may not
-  use it.
-- **Docs**: update the README when behaviour changes, and `IMPLEMENTATION_PLAN.md` when a listed item is done.
+  use it, and `docs/openapi.json` [written again](docs/development.md#the-api-reference).
+- **Demo**: when a rule, a message or the shape of an answer changes, change it in the
+  [demo](docs/demo.md) too.
+- **Docs**: update the page under `docs/` when behaviour changes, the [roadmap](docs/ROADMAP.md) when a
+  listed item is done, and add a line to [CHANGELOG.md](CHANGELOG.md) under *Unreleased*.
 
 ## Pull requests
 

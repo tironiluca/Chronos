@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please look at the [plan](https://github.com/tironiluca/Chronos/blob/main/IMPLEMENTATION_PLAN.md) first: it may already be there.
+        Please look at the [roadmap](https://github.com/tironiluca/Chronos/blob/main/docs/ROADMAP.md) first: it may already be there.
   - type: textarea
     id: problem
     attributes:

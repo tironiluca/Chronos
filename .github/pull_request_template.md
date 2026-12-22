@@ -29,5 +29,6 @@ What changes and why, in a few lines. Name the issue it closes (`Closes #n`).
 
 - [ ] Model change: a migration for SQLite, SQL Server and PostgreSQL
 - [ ] New endpoint: a role policy where needed, and an API test
-- [ ] README and `IMPLEMENTATION_PLAN.md` updated
+- [ ] Endpoint or DTO change: `docs/openapi.json` written again, and the demo follows (`docs/demo.md`)
+- [ ] The page under `docs/`, `docs/ROADMAP.md` and `CHANGELOG.md` updated
 - [ ] No keys, passwords or personal data in code, commits or screenshots

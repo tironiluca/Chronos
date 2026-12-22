@@ -4,6 +4,7 @@ using Chronos.Api.Security;
 using Chronos.Application.Users.Commands.ChangePassword;
 using Chronos.Application.Users.Commands.Login;
 using Chronos.Application.Users.Commands.RegisterUser;
+using Chronos.Application.Users;
 
 namespace Chronos.Api.Endpoints;
 
@@ -31,20 +32,20 @@ public static class AuthEndpoints
             return result.IsSuccess
                 ? Results.Created($"/api/users/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
-        });
+        }).ReturnsCreated();
 
         group.MapPost("/login", async (LoginCommand command, ISender sender) =>
         {
             var result = await sender.Send(command);
             return result.IsSuccess ? Results.Ok(result.Value) : Results.Unauthorized();
-        });
+        }).Produces<LoginResultDto>().Produces(StatusCodes.Status401Unauthorized);
 
         group.MapPost("/change-password", async (ChangePasswordBody body, ClaimsPrincipal user, ISender sender) =>
         {
             var command = new ChangePasswordCommand(user.GetUserId(), body.CurrentPassword, body.NewPassword);
             var result = await sender.Send(command);
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
-        }).RequireAuthorization();
+        }).ReturnsNoContent().RequireAuthorization();
     }
 
     public record RegisterUserBody(string OrganizationId, string Email, string DisplayName, string Password);

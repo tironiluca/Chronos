@@ -6,6 +6,7 @@ using Chronos.Application.Users.Commands.PromoteUserRole;
 using Chronos.Application.Users.Queries.GetRightsForRole;
 using Chronos.Application.Users.Queries.GetUserByEmail;
 using Chronos.Application.Users.Queries.GetUserDirectory;
+using Chronos.Application.Users;
 using Chronos.Domain.Users;
 
 namespace Chronos.Api.Endpoints;
@@ -24,7 +25,7 @@ public static class UserEndpoints
         {
             var result = await sender.Send(new GetUserByEmailQuery(user.GetOrganizationId(), email));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        }).RequireAuthorization("AdminOnly");
+        }).ReturnsOk<UserDto>().RequireAuthorization("AdminOnly");
 
         // Any authenticated org member: id/display name/department only (no email/role), for
         // assignee pickers. The caller's org always comes from the token.
@@ -32,7 +33,7 @@ public static class UserEndpoints
         {
             var result = await sender.Send(new GetUserDirectoryQuery(user.GetOrganizationId()));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        });
+        }).ReturnsOk<IReadOnlyList<UserDirectoryEntryDto>>();
 
         // Admin-only: the caller's own organization is always used as the scope, so an Admin can
         // never promote/demote a user belonging to a different organization (see
@@ -41,7 +42,7 @@ public static class UserEndpoints
         {
             var result = await sender.Send(new PromoteUserRoleCommand(user.GetOrganizationId(), id, body.Role));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
-        }).RequireAuthorization("AdminOnly");
+        }).ReturnsNoContent().RequireAuthorization("AdminOnly");
 
         // Rights the caller's own role grants -- lets the frontend show/hide actions without
         // hard-coding role names client-side.
@@ -49,7 +50,7 @@ public static class UserEndpoints
         {
             var result = await sender.Send(new GetRightsForRoleQuery(user.GetRole()));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
-        });
+        }).ReturnsOk<IReadOnlyList<RightDto>>();
 
         // Admin-only, same cross-org shape as role promotion above: a null DepartmentId
         // unassigns the user, and the target department (if any) must belong to the caller's org.
@@ -57,7 +58,7 @@ public static class UserEndpoints
         {
             var result = await sender.Send(new AssignUserDepartmentCommand(user.GetOrganizationId(), id, body.DepartmentId));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
-        }).RequireAuthorization("AdminOnly");
+        }).ReturnsNoContent().RequireAuthorization("AdminOnly");
     }
 
     public record ChangeUserRoleBody(UserRole Role);

@@ -15,7 +15,7 @@ public class GanttTask : Entity
 
     // Nullable: a task isn't required to have an assignee. Set via AssignUser, not the
     // constructor, so existing callers aren't forced to pass one -- see the resource-availability
-    // epic in IMPLEMENTATION_PLAN.md, which cross-references this against a person's calendar.
+    // section in docs/ARCHITECTURE.md, which cross-references this against a person's calendar.
     public Guid? AssignedUserId { get; private set; }
 
     public IReadOnlyCollection<TaskDependency> Dependencies => _dependencies.AsReadOnly();

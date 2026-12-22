@@ -11,7 +11,7 @@ public class User : AggregateRoot
     public UserRole Role { get; private set; }
 
     // Nullable: a user isn't required to belong to a department (registration doesn't ask for
-    // one yet), but at most one -- see the resource-availability epic in IMPLEMENTATION_PLAN.md.
+    // one yet), but at most one -- see the resource-availability section in docs/ARCHITECTURE.md.
     public Guid? DepartmentId { get; private set; }
 
     private User() { } // EF Core
