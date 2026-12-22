@@ -53,3 +53,17 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # The Dockerfile pins its base images by digest, so security patches arrive as these pull requests.
+  - package-ecosystem: docker
+    directory: /src
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 1
+    groups:
+      base-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

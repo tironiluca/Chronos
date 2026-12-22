@@ -19,6 +19,8 @@ the same pull request as the change.
   updates, and checks for vulnerable packages, secrets and broken links. `IMPLEMENTATION_PLAN.md` is now the [roadmap](docs/ROADMAP.md), the
   [architecture](docs/ARCHITECTURE.md) and the [gotchas](docs/development.md#gotchas).
 - A favicon.
+- An [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/tironiluca/Chronos) check with its
+  README badge. GitHub Actions and the API's base images are pinned to an exact commit or digest.
 
 ## 2026-12-22
 
