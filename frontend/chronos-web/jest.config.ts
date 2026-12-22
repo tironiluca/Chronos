@@ -11,7 +11,7 @@ export default {
   // Extends the preset's own pattern (which already exempts .mjs and @angular/common/locales)
   // rather than replacing it -- replacing it broke transforming Angular's own .mjs packages.
   transformIgnorePatterns: [
-    String.raw`node_modules/(?!(.*\.mjs$|@angular/common/locales/.*\.js$|frappe-gantt/.*\.js$))`
+    String.raw`node_modules/(?!(.*\.mjs$|@angular/common/locales/.*\.js$))`
   ],
   moduleNameMapper: {
     '\\.(css|scss)$': '<rootDir>/jest-style-mock.js'
