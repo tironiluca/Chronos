@@ -22,3 +22,6 @@ e2e/chronos-e2e/playwright-report/
 !.vscode/extensions.json
 !.vscode/launch.json
 !.vscode/tasks.json
+
+## GitHub Pages site (scripts/build-site.sh)
+_site/

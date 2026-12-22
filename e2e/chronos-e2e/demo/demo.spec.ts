@@ -1,0 +1,81 @@
+import { expect, test as base } from '@playwright/test';
+
+// Fails on anything a visitor's console would show, and on any request that leaves the page: the demo
+// has no server to answer it.
+const test = base.extend<{ problems: string[] }>({
+  problems: [
+    async ({ page }, use) => {
+      const problems: string[] = [];
+      page.on('pageerror', (error) => problems.push(error.message));
+      page.on('console', (message) => {
+        if (message.type() === 'error' && !message.location().url.includes('fonts.g')) problems.push(message.text());
+      });
+      page.on('request', (request) => {
+        if (new URL(request.url()).pathname.includes('/api/')) problems.push(`Real request: ${request.url()}`);
+      });
+      await use(problems);
+      expect(problems).toEqual([]);
+    },
+    { auto: true }
+  ]
+});
+
+test('the landing page leads to the demo, the API reference and working images', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('img').evaluateAll((images: HTMLImageElement[]) =>
+    Promise.all(images.map((image) => { image.loading = 'eager'; return image.decode(); })));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+
+  for (const link of await page.locator('a').evaluateAll((links: HTMLAnchorElement[]) => links.map((a) => a.href)))
+    if (link.startsWith('http://localhost')) expect((await page.request.get(link)).status(), link).toBe(200);
+
+  await page.getByRole('link', { name: 'Try the demo' }).click();
+  await expect(page.getByRole('heading', { name: 'Leave', exact: true })).toBeVisible();
+});
+
+const pages: [route: string, content: string][] = [
+  ['leave', 'Request leave'],
+  ['availability', 'Ada Keller'],
+  ['projects', 'Line 3 upgrade'],
+  ['projects/prj-l3u/gantt', 'Commissioning tests'],
+  ['boards', 'Panel 2 wiring'],
+  ['project-load', 'Warehouse move'],
+  ['departments', 'Automation']
+];
+
+for (const [route, content] of pages) {
+  test(`${route} opens from its own address`, async ({ page }) => {
+    await page.goto(`demo/#/${route}`);
+    await expect(page.locator('main').getByText(content).filter({ visible: true }).first()).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+test('what you see and may do follows the person you pick', async ({ page }) => {
+  await page.goto('demo/#/leave');
+  await expect(page.getByRole('button', { name: 'Approve' }).first()).toBeVisible();
+
+  const box = page.getByRole('complementary', { name: 'About this demo' });
+  if (!(await box.getByLabel('Signed in as').isVisible())) await box.getByText('Demo', { exact: true }).click();
+  await box.getByLabel('Signed in as').selectOption({ label: 'Cleo Marsh (Employee)' });
+
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Cancel' }).first()).toBeVisible();
+});
+
+test('a change shows on other pages and is gone after a reload', async ({ page }) => {
+  await page.goto('demo/#/projects');
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByLabel('Name').fill('Paint shop');
+  await page.getByLabel('Code').fill('PNT');
+  await page.getByLabel(/start/i).fill('2027-01-04');
+  await page.getByRole('button', { name: /create/i }).click();
+  await expect(page.locator('main').getByText('Paint shop')).toBeVisible();
+
+  await page.goto('demo/#/project-load');
+  await expect(page.locator('main').getByText('PNT').first()).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator('main').getByText('Warehouse move')).toBeVisible();
+  await expect(page.locator('main').getByText('PNT')).toHaveCount(0);
+});
