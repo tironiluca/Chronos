@@ -1,0 +1,76 @@
+# Deployment
+
+The API is a container and the frontend is a static site, so any host for the two will do. This page
+describes the setup the project itself uses: Vercel for both, Supabase for the database.
+
+## Vercel and Supabase
+
+One Vercel project (`chronos`, framework **Services**) serves both halves from one origin, per
+the root `vercel.json`:
+
+- `web`: the Angular app (`frontend/chronos-web/`, Angular preset, static).
+- `api`: the ASP.NET Core API as a **container** (`src/Dockerfile`). Vercel uses the Dockerfile's
+  own directory as the build context, which is why it sits in `src/` and not in `Chronos.Api/`. It binds `$PORT` and defaults to `ASPNETCORE_ENVIRONMENT=Production` and
+  `DatabaseProvider=PostgreSql`.
+- Rewrites: `/api/*` → `api`, everything else → `web`. Same origin, so CORS isn't involved.
+- `regions: ["fra1"]` keeps the API next to the database.
+
+Database: Supabase project `chronos` (eu-central-1). The schema was created from this repo's
+PostgreSql EF migrations (`dotnet ef migrations script --idempotent --context
+PostgreSqlChronosDbContext`), which also filled `__EFMigrationsHistory`, so the API's startup
+`Migrate()` only applies migrations added later.
+
+- The API connects as a dedicated **`chronos_api`** login role that owns the Chronos tables and
+  has `CREATE` on `public` (for future migrations). It is not `postgres`, not a superuser, and
+  has no `BYPASSRLS`.
+- **RLS is enabled with no policies on every table.** Supabase exposes `public` through its REST
+  API (PostgREST) to the `anon`/`authenticated` roles; deny-all keeps that closed. The API is
+  unaffected because table owners skip RLS. The advisor's "RLS enabled, no policy" INFO is
+  expected. Don't add policies unless you want PostgREST access.
+- Connect through the **Supavisor session pooler** (port 5432). The direct `db.<ref>` host is
+  IPv6-only, and EF's migration locking is unreliable under transaction-mode pooling (6543).
+
+Environment variables (Vercel → Project → Settings → Environment Variables, Production + Preview):
+
+| Key | Value | Type |
+| --- | --- | --- |
+| `DatabaseProvider` | `PostgreSql` | plain (already set) |
+| `ConnectionStrings__PostgreSql` | `Host=aws-1-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres;Username=chronos_api.<project-ref>;Password=<password>;SSL Mode=Require;Maximum Pool Size=5;Timeout=15` | sensitive |
+| `Jwt__SigningKey` | ≥ 64 random characters, e.g. `openssl rand -base64 64` | sensitive |
+
+Set the `chronos_api` password yourself in the Supabase SQL editor (`ALTER ROLE chronos_api
+PASSWORD '<password>';`) and paste the same value into the connection string. If
+the logs say "tenant/user ... not found", the host points at the wrong pooler cluster. This
+project is on `aws-1`. Other projects can be on `aws-0`, and the dashboard's Connect dialog shows
+which.
+
+Rotating secrets:
+- **DB password**: run `ALTER ROLE chronos_api PASSWORD '<new>';`, then update
+  `ConnectionStrings__PostgreSql` in Vercel and redeploy.
+- **JWT key**: replace `Jwt__SigningKey` and redeploy. Existing tokens stop validating, so users
+  have to log in again.
+
+`GET /api/health` (no auth) returns `{"status":"ok","database":"ok"}` once both secrets are
+right. New deployment URLs sit behind Vercel Authentication (the project default) until a
+custom domain or a protection change makes them public. Before that, read the open-registration
+item under [Known issues](ROADMAP.md#known-issues).
+
+Every branch push creates a preview; production follows `main`.
+
+A Supabase project on the free plan pauses when nobody uses it. The API then has no database and
+`/api/health` stops answering `ok` until someone restores the project from the Supabase dashboard.
+
+## A database table added later
+
+Supabase serves `public` through PostgREST, so a table without row-level security can be read with
+the project's anon key. After an EF migration that adds a table, run
+`ALTER TABLE ... ENABLE ROW LEVEL SECURITY` on it and check that `chronos_api` owns it. Supabase's
+advisor reports a miss as `rls_disabled_in_public`.
+
+## Elsewhere
+
+- **API**: build `src/Dockerfile` with `src/` as the context. It needs `DatabaseProvider`, the
+  matching `ConnectionStrings__<Provider>` and `Jwt__SigningKey`, listens on `$PORT`, and applies
+  pending migrations when it starts.
+- **Frontend**: `npm run build` in `frontend/chronos-web`, then serve `dist/chronos-web/browser` with
+  a fallback to `index.html`. It calls `/api` on its own origin, so put both behind one host.

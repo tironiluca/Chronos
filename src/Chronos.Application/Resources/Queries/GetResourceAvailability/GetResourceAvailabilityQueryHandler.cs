@@ -97,7 +97,7 @@ public class GetResourceAvailabilityQueryHandler
             .ToList();
 
         // KanbanCard has no schedule of its own, so it's included whenever assigned -- not
-        // date-filtered like leave/tasks (see IMPLEMENTATION_PLAN.md's resource-availability epic).
+        // date-filtered like leave/tasks (see docs/ARCHITECTURE.md's resource-availability section).
         var assignedCards = boards
             .SelectMany(b => b.Columns, (b, c) => (Board: b, Column: c))
             .SelectMany(x => x.Column.Cards, (x, card) => (x.Board, x.Column, Card: card))

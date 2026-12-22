@@ -4,7 +4,7 @@ namespace Chronos.Domain.Organizations;
 
 // A grouping of users within an Organization, e.g. "Engineering" or, nested one level deeper,
 // "Engineering > Platform". ParentDepartmentId is nullable and self-referencing so a department
-// can have sub-departments/teams -- see IMPLEMENTATION_PLAN.md's resource-availability epic, which
+// can have sub-departments/teams -- see docs/ARCHITECTURE.md's resource-availability section, which
 // treats "department Y" as inclusive of its descendants by default.
 public class Department : Entity
 {
