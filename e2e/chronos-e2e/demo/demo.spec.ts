@@ -91,3 +91,18 @@ test('an Admin invites a new colleague and withdraws the invitation', async ({ p
   await page.getByRole('button', { name: 'Withdraw jon@example.com' }).click();
   await expect(page.locator('.item-row')).toHaveCount(1);
 });
+
+test('a visitor who comes back much later is still the person they picked', async ({ page }) => {
+  await page.goto('demo/#/leave');
+  await expect(page.getByRole('button', { name: 'Approve' }).first()).toBeVisible();
+  await page.evaluate(() => {
+    const session = JSON.parse(localStorage.getItem('chronos.session')!);
+    const cleo = { ...session, token: session.token.replace(session.userId, 'cleo'), userId: 'cleo', expiresAtUtc: '2020-01-01T00:00:00Z' };
+    localStorage.setItem('chronos.session', JSON.stringify(cleo));
+  });
+
+  await page.reload();
+
+  await expect(page.locator('.leave-row').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+});

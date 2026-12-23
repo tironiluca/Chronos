@@ -23,9 +23,9 @@ public class InviteUserCommandHandler : IRequestHandler<InviteUserCommand, Resul
         if (existing is not null && existing.OrganizationId == request.CallerOrganizationId)
             return Result.Failure<CreatedInvitationDto>($"'{existing.Email}' already belongs to your organization.");
 
-        var token = InvitationToken.Create();
+        var token = SecretToken.Create();
         var invitation = new Invitation(
-            request.CallerOrganizationId, request.Email, request.Role, InvitationToken.Hash(token), DateTime.UtcNow + Invitation.Lifetime);
+            request.CallerOrganizationId, request.Email, request.Role, SecretToken.Hash(token), DateTime.UtcNow + Invitation.Lifetime);
 
         // Inviting someone again replaces their link: that is how an Admin renews an expired or lost one.
         var open = await _invitationRepository.GetByOrganizationAsync(request.CallerOrganizationId, cancellationToken);

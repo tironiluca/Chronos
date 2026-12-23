@@ -36,7 +36,17 @@ An unknown, used, withdrawn or expired token gets the same `400`. Inviting someo
 account in the caller's organization is refused; an account in another organization isn't mentioned to
 the Admin, and joining fails instead, because an email can have only one account.
 
-`POST /api/auth/login` issues JWT bearer tokens. `GET /api/users?email=<email>` (`AdminOnly`) resolves
+`POST /api/auth/login` signs a browser in. The body has a JWT bearer token, valid for 15 minutes
+(`Jwt:ExpiryMinutes`), and a cookie holds the session that renews it:
+
+- `POST /api/auth/refresh` (no body, just the cookie) returns a new token, made from the user as they
+  are now, so a changed role takes effect within 15 minutes. It answers `401` once the session is over.
+- A session (`UserSessions`) lasts 14 days from its last use. Only the hash of its token is stored. The
+  cookie is `HttpOnly`, `SameSite=Strict`, limited to `/api/auth` and, outside Development, `Secure`.
+- `POST /api/auth/logout` ends the session. Changing the password ends the person's other ones. A
+  token that was already issued still works until its 15 minutes are over.
+
+`GET /api/users?email=<email>` (`AdminOnly`) resolves
 an email to that user's id/role/department within the caller's own org — the id the endpoints
 below need, without direct DB access. `PATCH /api/users/{id}/role` (`AdminOnly` policy,
 body `{ "role": "Approver" }`) promotes/demotes a user within the caller's own organization — see
@@ -50,8 +60,7 @@ replacement — `User.Role`, role promotion, and JWT role claims are unaffected.
 
 `POST /api/auth/change-password` (authenticated) rotates a user's password: it blocks reuse of the
 last 5 passwords via a `PasswordHistory` table (one row per superseded hash) and records the new
-supersession on each change. The web app's page for it is `/change-password`, next to *Log out*. The
-token stays valid after a change, here and on any other device, until it expires.
+supersession on each change. The web app's page for it is `/change-password`, next to *Log out*.
 
 `POST /api/departments` (`AdminOnly`, scoped to the caller's own org) creates a `Department`
 (optionally nested under another via `ParentDepartmentId`); `GET /api/departments` lists the
@@ -72,13 +81,14 @@ fixed, non-secret dev/test value. Any other environment must supply it out-of-ba
 user-secrets set Jwt:SigningKey <value>` locally, a `Jwt__SigningKey` environment variable or Key
 Vault reference in real deployments); `Program.cs` fails fast at startup if it's missing.
 
-The [roadmap](ROADMAP.md) lists the known gaps (refresh tokens, cross-org visibility).
+The [roadmap](ROADMAP.md) lists the known gaps, such as cross-org visibility.
 
-Frontend: `AuthService` holds the session as a signal (persisted to `localStorage`), `authInterceptor`
-attaches the bearer token to every request except `/api/auth/*`, `authGuard` protects routes.
-`LoginComponent` is routed at `/login`. When the API answers `401` to a request that carried the
-token, the interceptor logs the user out: there is no refresh flow, so an expired token means
-logging in again.
+Frontend: `AuthService` holds the token and the person as a signal (persisted to `localStorage`),
+`authInterceptor` attaches the token to every request that needs one, `authGuard` protects routes.
+An expired token is renewed before the request goes out, and a rejected one afterwards, once for all
+the requests waiting for it. If the session is over, that ends it here too and leads to `/login`. A
+server that can't be reached doesn't. Tabs share the session: the others follow a logout, a new token
+or a change of person through the `storage` event.
 
 All GETs in `core/api` go through `apiResource` (`core/api/api-resource.ts`), not `httpResource`
 directly, because `httpResource`'s `value()` throws after a failed request and takes the page with

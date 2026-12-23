@@ -11,13 +11,18 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
 
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHistoryRepository _passwordHistoryRepository;
+    private readonly IUserSessionRepository _sessionRepository;
     private readonly IPasswordHasher _passwordHasher;
 
     public ChangePasswordCommandHandler(
-        IUserRepository userRepository, IPasswordHistoryRepository passwordHistoryRepository, IPasswordHasher passwordHasher)
+        IUserRepository userRepository,
+        IPasswordHistoryRepository passwordHistoryRepository,
+        IUserSessionRepository sessionRepository,
+        IPasswordHasher passwordHasher)
     {
         _userRepository = userRepository;
         _passwordHistoryRepository = passwordHistoryRepository;
+        _sessionRepository = sessionRepository;
         _passwordHasher = passwordHasher;
     }
 
@@ -43,6 +48,13 @@ public class ChangePasswordCommandHandler : IRequestHandler<ChangePasswordComman
         await _passwordHistoryRepository.AddAsync(new PasswordHistory(user.Id, user.PasswordHash), cancellationToken);
 
         user.ChangePasswordHash(_passwordHasher.Hash(request.NewPassword));
+
+        // Someone who knew the old password may be signed in with it. Saved together with the new
+        // password (the repositories share one DbContext).
+        var keep = request.SessionToken is null ? null : SecretToken.Hash(request.SessionToken);
+        var sessions = await _sessionRepository.GetByUserAsync(user.Id, cancellationToken);
+        foreach (var other in sessions.Where(s => s.TokenHash != keep))
+            _sessionRepository.Remove(other);
 
         await _passwordHistoryRepository.SaveChangesAsync(cancellationToken);
 

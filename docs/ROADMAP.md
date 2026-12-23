@@ -8,7 +8,6 @@ What is known to be missing and what comes next. What is done is in the
 
 1. Cross-org Admin visibility for leave requests — worth solving once rather than building two
    "who can see whose stuff" mechanisms.
-2. Refresh-token flow on the frontend.
 
 ## Known issues
 
@@ -23,7 +22,6 @@ What is known to be missing and what comes next. What is done is in the
 
 ## Not started
 
-- Refresh-token flow on the frontend (expired JWT = logged out, no silent renewal).
 - Renaming/deleting tasks, cards, columns and boards (create/edit/move only so far).
 - frappe-gantt from 0.6 to 1.4 or later, once 1.4 (December 2026) has settled. Not to a version in
   between: 0.9 has other file names, so the build fails, and 1.2.2 saves the end of some tasks a day

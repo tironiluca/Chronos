@@ -24,7 +24,8 @@ export const NOT_IN_DEMO =
   'Not available in the demo, which has one invented organization. Pick a person in the demo box to sign in as them.';
 
 const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
-const SESSION_MS = 12 * 60 * 60 * 1000;
+// The demo's token never has to be renewed.
+const SESSION_MS = 365 * 24 * 60 * 60 * 1000;
 const TOKEN_PREFIX = 'demo-';
 
 type Body = Record<string, unknown>;
@@ -150,6 +151,7 @@ export class DemoApi {
 
   handle(request: DemoRequest): DemoResponse {
     if (request.path === '/api/organizations/registration') return ok({ open: true } satisfies OrganizationRegistrationDto);
+    if (request.path === '/api/auth/logout') return noContent();
     if (request.path === '/api/auth/login') return this.login(String((request.body as Body)['email']));
     if (['/api/auth/invitation', '/api/auth/register', '/api/organizations'].includes(request.path)) return { status: 400, body: NOT_IN_DEMO };
 

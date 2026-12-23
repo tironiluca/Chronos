@@ -101,13 +101,36 @@ public class PostgreSqlRepositoryTests : IClassFixture<PostgreSqlContainerFixtur
     }
 
     // Supabase would otherwise serve the table to anyone with the project's anon key.
-    [Fact]
-    public async Task Invitations_HasRowLevelSecurity_AfterMigrating()
+    [Theory]
+    [InlineData("Invitations")]
+    [InlineData("UserSessions")]
+    public async Task Table_HasRowLevelSecurity_AfterMigrating(string table)
     {
         var enabled = await _context.Database
-            .SqlQueryRaw<bool>("""SELECT relrowsecurity AS "Value" FROM pg_class WHERE relname = 'Invitations'""")
+            .SqlQuery<bool>($"""SELECT relrowsecurity AS "Value" FROM pg_class WHERE relname = {table}""")
             .SingleAsync();
 
         enabled.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task UserSessionRepository_DeletesByTokenAndByExpiry_AndMissingOnesAreFine_OnPostgreSql()
+    {
+        var repository = new UserSessionRepository(_context);
+        var userId = Guid.NewGuid();
+        var now = new DateTime(2026, 1, 8, 12, 0, 0, DateTimeKind.Utc);
+        await repository.AddAsync(new UserSession(userId, $"old-{userId:N}", now - UserSession.Lifetime));
+        await repository.AddAsync(new UserSession(userId, $"current-{userId:N}", now));
+        await repository.AddAsync(new UserSession(userId, $"left-{userId:N}", now));
+        await repository.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        await repository.DeleteExpiredAsync(now);
+        await repository.DeleteAsync($"left-{userId:N}");
+        await repository.DeleteAsync($"left-{userId:N}");
+
+        var remaining = await repository.GetByUserAsync(userId);
+        remaining.Should().ContainSingle(s => s.TokenHash == $"current-{userId:N}")
+            .Which.ExpiresAtUtc.Should().Be(now + UserSession.Lifetime).And.BeIn(DateTimeKind.Utc);
     }
 }

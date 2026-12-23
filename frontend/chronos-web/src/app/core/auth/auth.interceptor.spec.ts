@@ -55,7 +55,7 @@ describe('authInterceptor', () => {
     req.flush(null);
   });
 
-  it.each(['/api/auth/login', '/api/auth/invitation', '/api/auth/register'])('sends %s without the token', (url) => {
+  it.each(['/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/auth/invitation', '/api/auth/register'])('sends %s without the token', (url) => {
     http.post(url, {}).subscribe();
 
     const req = httpMock.expectOne(url);
@@ -63,17 +63,49 @@ describe('authInterceptor', () => {
     req.flush(null);
   });
 
-  it('ends the session once when the API rejects the token, and still reports the error', () => {
-    const first = getProjects();
-    const second = getProjects();
+  it('renews an expired token before sending anything', () => {
+    authService['session'].update((current) => ({ ...current!, expiresAtUtc: new Date(Date.now() - 1000).toISOString() }));
+    getProjects();
+    httpMock.expectNone('/api/projects');
 
+    httpMock.expectOne('/api/auth/refresh').flush({ ...session, token: 'new-token' });
+
+    const req = httpMock.expectOne('/api/projects');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer new-token');
+    req.flush([]);
+  });
+
+  it('renews a rejected token once for all requests, and sends them again', () => {
+    const outcomes = [getProjects(), getProjects()];
     httpMock.match('/api/projects').forEach((req) => req.flush(null, { status: 401, statusText: 'Unauthorized' }));
+
+    httpMock.expectOne('/api/auth/refresh').flush({ ...session, token: 'new-token' });
+
+    const again = httpMock.match('/api/projects');
+    expect(again.map((req) => req.request.headers.get('Authorization'))).toEqual(['Bearer new-token', 'Bearer new-token']);
+    again.forEach((req) => req.flush([]));
+    expect(outcomes).toEqual([{}, {}]);
+  });
+
+  it('does not go round in circles when the new token is rejected too', () => {
+    const outcome = getProjects();
+    httpMock.expectOne('/api/projects').flush(null, { status: 401, statusText: 'Unauthorized' });
+    httpMock.expectOne('/api/auth/refresh').flush({ ...session, token: 'new-token' });
+    httpMock.expectOne('/api/projects').flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(outcome.error?.status).toBe(401);
+  });
+
+  it('ends the session once when it cannot be renewed, and still reports the error', () => {
+    const outcomes = [getProjects(), getProjects()];
+    httpMock.match('/api/projects').forEach((req) => req.flush(null, { status: 401, statusText: 'Unauthorized' }));
+    httpMock.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
 
     expect(authService.isAuthenticated()).toBe(false);
     expect(localStorage.getItem('chronos.session')).toBeNull();
     expect(navigateByUrl).toHaveBeenCalledTimes(1);
     expect(navigateByUrl).toHaveBeenCalledWith('/login');
-    expect([first.error?.status, second.error?.status]).toEqual([401, 401]);
+    expect(outcomes.map((outcome) => outcome.error?.status)).toEqual([401, 401]);
   });
 
   it('keeps the session on any other failure, including a wrong password', () => {

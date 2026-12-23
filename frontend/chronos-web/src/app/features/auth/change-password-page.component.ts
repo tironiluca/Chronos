@@ -13,7 +13,7 @@ const MIN_LENGTH = 8;
       <header class="page-header">
         <div>
           <h1>Change password</h1>
-          <p class="page-subtitle">You stay signed in on this device.</p>
+          <p class="page-subtitle">You stay signed in here. Your other devices are signed out within 15 minutes.</p>
         </div>
       </header>
 
