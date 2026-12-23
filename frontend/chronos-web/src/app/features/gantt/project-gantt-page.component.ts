@@ -80,7 +80,7 @@ import { errorMessage } from '../../shared/http-error';
           <section class="card card-flush">
             <div class="chart-head">
               <h2>Tasks</h2>
-              <span class="item-meta">Tap a task to edit dates, progress and dependencies.</span>
+              <span class="item-meta">Tap a task to edit it.</span>
             </div>
             @for (task of tasks(); track task.id) {
               <chronos-gantt-task-editor
@@ -88,6 +88,8 @@ import { errorMessage } from '../../shared/http-error';
                 [tasks]="tasks()"
                 [users]="directory.value() ?? []"
                 (assign)="assignTask(project.id, task.id, $event)"
+                (rename)="renameTask(project.id, task.id, $event)"
+                (delete)="deleteTask(project.id, task.id)"
                 (reschedule)="rescheduleTask(project.id, task.id, $event.startDate, $event.endDate)"
                 (progress)="updateProgress(project.id, task.id, $event)"
                 (addDependency)="addDependency(project.id, task.id, $event)"
@@ -199,6 +201,14 @@ export class ProjectGanttPageComponent {
   // userId null unassigns. Feeds the resource-availability view (AssignedTasks per user).
   assignTask(projectId: string, taskId: string, userId: string | null): void {
     this.mutate(this.projectService.assignTaskUser(projectId, taskId, { userId }), 'Could not assign task.');
+  }
+
+  renameTask(projectId: string, taskId: string, name: string): void {
+    this.mutate(this.projectService.renameTask(projectId, taskId, { name }), 'Could not rename task.');
+  }
+
+  deleteTask(projectId: string, taskId: string): void {
+    this.mutate(this.projectService.deleteTask(projectId, taskId), 'Could not delete task.');
   }
 
   rescheduleTask(projectId: string, taskId: string, startDate: string, endDate: string): void {

@@ -85,6 +85,29 @@ test('a change shows on other pages and is gone after a reload', async ({ page }
   await expect(page.locator('main').getByText('PNT')).toHaveCount(0);
 });
 
+test('a deleted task leaves its card without the link, and a deleted board opens the next one', async ({ page }) => {
+  await page.goto('demo/#/projects/prj-l3u/gantt');
+  const task = page.locator('.task-editor').filter({ has: page.locator('.task-name', { hasText: /^Install PLC$/ }) });
+  await task.locator('.task-name').click();
+  await task.getByRole('button', { name: 'Delete Install PLC' }).click();
+  await expect(task.getByRole('alert')).toContainText('will no longer depend on it');
+  await task.getByRole('button', { name: 'Delete Install PLC' }).click();
+  await expect(page.locator('.task-name', { hasText: /^Install PLC$/ })).toHaveCount(0);
+  await expect(page.locator('.gantt-container svg')).not.toContainText('Install PLC');
+
+  await page.getByRole('link', { name: /Open board/ }).first().click();
+  const card = page.locator('.kanban-card').filter({ hasText: 'Order spare I/O modules' });
+  await expect(card).toBeVisible();
+  await expect(card.locator('.kanban-card-task')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Rename or delete Line 3 sprint' }).click();
+  await page.getByRole('button', { name: 'Delete Line 3 sprint' }).click();
+  await page.getByRole('button', { name: 'Delete Line 3 sprint' }).click();
+  await expect(page.locator('.board-title h2')).toHaveText('Operations');
+  await expect(page.locator('.chip')).toHaveText(['Operations', 'Warehouse move']);
+  await expect(page).not.toHaveURL(/boardId/);
+});
+
 test('an Admin invites a new colleague and withdraws the invitation', async ({ page }) => {
   await page.goto('demo/#/invitations');
   await page.getByLabel('Email').fill('jon@example.com');

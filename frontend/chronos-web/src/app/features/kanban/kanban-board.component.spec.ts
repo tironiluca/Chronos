@@ -1,8 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { KanbanBoardComponent } from './kanban-board.component';
+import { NameEditorComponent } from '../../shared/ui/name-editor.component';
 import { BoardService } from '../../core/api/board.service';
 import { UserService } from '../../core/api/user.service';
 import { BoardDetailDto } from '../../core/api/board.model';
@@ -33,6 +35,12 @@ function createFakeBoardService(boardValue: BoardDetailDto = board) {
     createCard: jest.fn().mockReturnValue(of('card-2')),
     assignCardUser: jest.fn().mockReturnValue(of(undefined)),
     moveCard: jest.fn().mockReturnValue(of(undefined)),
+    rename: jest.fn().mockReturnValue(of(undefined)),
+    delete: jest.fn().mockReturnValue(of(undefined)),
+    renameColumn: jest.fn().mockReturnValue(of(undefined)),
+    deleteColumn: jest.fn().mockReturnValue(of(undefined)),
+    renameCard: jest.fn().mockReturnValue(of(undefined)),
+    deleteCard: jest.fn().mockReturnValue(of(undefined)),
     reloadSpy: reload
   };
 }
@@ -240,5 +248,84 @@ describe('KanbanBoardComponent', () => {
 
       expect(fixture.componentInstance['actionError']()).toBe("Column 'x' was not found.");
     });
+  });
+
+  it('gives a new column an order of its own after one in the middle was deleted', () => {
+    const [first] = board.columns;
+    const gap = { ...board, columns: [first, { ...first, id: 'col-3', name: 'Done', order: 2, cards: [] }] };
+    const fakeBoardService = createFakeBoardService(gap);
+    const fixture = setup(fakeBoardService);
+    fixture.componentInstance['newColumnName'].set('Archive');
+
+    fixture.componentInstance.onCreateColumn(new Event('submit'), gap);
+
+    expect(fakeBoardService.createColumn).toHaveBeenCalledWith('board-1', { name: 'Archive', order: 3 });
+  });
+
+  function editors(fixture: ReturnType<typeof setup>) {
+    const all = fixture.debugElement.queryAll(By.directive(NameEditorComponent)).map((d) => d.componentInstance as NameEditorComponent);
+    return { boardName: all[0], columnName: all[1], cardName: all[2] };
+  }
+
+  it('renames the board, a column and a card, and tells the page about the board', () => {
+    const fakeBoardService = createFakeBoardService();
+    const fixture = setup(fakeBoardService);
+    let renamed = 0;
+    fixture.componentInstance.renamed.subscribe(() => renamed++);
+    const { boardName, columnName, cardName } = editors(fixture);
+
+    boardName.renamed.emit('Sprint 2');
+    columnName.renamed.emit('Backlog');
+    cardName.renamed.emit('Task B');
+
+    expect(fakeBoardService.rename).toHaveBeenCalledWith('board-1', { name: 'Sprint 2' });
+    expect(fakeBoardService.renameColumn).toHaveBeenCalledWith('board-1', 'col-1', { name: 'Backlog' });
+    expect(fakeBoardService.renameCard).toHaveBeenCalledWith('board-1', 'col-1', 'card-1', { title: 'Task B' });
+    expect(fakeBoardService.reloadSpy).toHaveBeenCalledTimes(3);
+    expect(renamed).toBe(1);
+  });
+
+  it('deletes a card, an empty column and the board, which leaves the rest to the page', () => {
+    const fakeBoardService = createFakeBoardService();
+    const fixture = setup(fakeBoardService);
+    const deleted: string[] = [];
+    fixture.componentInstance.deleted.subscribe((id) => deleted.push(id));
+    const { boardName, columnName, cardName } = editors(fixture);
+
+    expect(boardName.deleteQuestion()).toBe('Delete this board and its card?');
+    expect(columnName.deleteBlocked()).toBe('Move or delete its cards first.');
+    cardName.deleted.emit();
+    columnName.deleted.emit();
+    expect(fakeBoardService.reloadSpy).toHaveBeenCalledTimes(2);
+    boardName.deleted.emit();
+
+    expect(fakeBoardService.deleteCard).toHaveBeenCalledWith('board-1', 'col-1', 'card-1');
+    expect(fakeBoardService.deleteColumn).toHaveBeenCalledWith('board-1', 'col-1');
+    expect(fakeBoardService.delete).toHaveBeenCalledWith('board-1');
+    expect(fakeBoardService.reloadSpy).toHaveBeenCalledTimes(2);
+    expect(deleted).toEqual(['board-1']);
+  });
+
+  it('shows why a delete was refused, and reloads what may have changed', () => {
+    const fakeBoardService = createFakeBoardService();
+    fakeBoardService.deleteCard.mockReturnValue(throwError(() => ({ error: "Card 'card-1' was not found." })));
+    const fixture = setup(fakeBoardService);
+
+    editors(fixture).cardName.deleted.emit();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.error').textContent).toContain("Card 'card-1' was not found.");
+    expect(fakeBoardService.reloadSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('cannot be dragged while its title is being edited', () => {
+    const fixture = setup(createFakeBoardService());
+    const card: HTMLElement = fixture.nativeElement.querySelector('.kanban-card');
+    expect(card.getAttribute('draggable')).toBe('true');
+
+    card.querySelector<HTMLButtonElement>('button[aria-label="Rename or delete Task A"]')!.click();
+    fixture.detectChanges();
+
+    expect(card.getAttribute('draggable')).toBe('false');
   });
 });

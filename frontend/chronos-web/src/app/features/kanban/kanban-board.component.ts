@@ -1,6 +1,8 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
 import { IconComponent } from '../../shared/ui/icon.component';
+import { NameEditorComponent } from '../../shared/ui/name-editor.component';
 import { BoardService } from '../../core/api/board.service';
 import { UserService } from '../../core/api/user.service';
 import { UserPickerComponent } from '../users/user-picker.component';
@@ -17,7 +19,7 @@ import { errorMessage } from '../../shared/http-error';
 // would be no project to pick a task from.
 @Component({
   selector: 'chronos-kanban-board',
-  imports: [RouterLink, UserPickerComponent, IconComponent],
+  imports: [RouterLink, UserPickerComponent, IconComponent, NameEditorComponent],
   template: `
     @if (resource.isLoading() && !resource.value()) {
       <p class="empty-state">Loading board…</p>
@@ -29,7 +31,13 @@ import { errorMessage } from '../../shared/http-error';
       <div class="kanban-board">
         <div class="board-header">
           <div class="board-title">
-            <h2>{{ board.name }}</h2>
+            <chronos-name-editor
+              [name]="board.name"
+              [deleteQuestion]="deleteBoardQuestion()"
+              (renamed)="renameBoard(board.id, $event)"
+              (deleted)="deleteBoard(board.id)">
+              <h2>{{ board.name }}</h2>
+            </chronos-name-editor>
             @if (linkedProject(); as project) {
               <a class="gantt-link" [routerLink]="['/projects', project.id, 'gantt']">Gantt: {{ project.code }} ›</a>
             }
@@ -57,13 +65,27 @@ import { errorMessage } from '../../shared/http-error';
               (dragleave)="onDragLeave(column.id)"
               (drop)="onDrop($event, board.id, column.id)">
               <div class="column-header">
-                <h3>{{ column.name }}</h3>
-                <span class="count">{{ column.cards.length }}</span>
+                <chronos-name-editor
+                  [name]="column.name"
+                  deleteQuestion="Delete this column?"
+                  [deleteBlocked]="column.cards.length > 0 ? 'Move or delete its cards first.' : null"
+                  (renamed)="renameColumn(board.id, column.id, $event)"
+                  (deleted)="deleteColumn(board.id, column.id)">
+                  <h3>{{ column.name }}</h3>
+                  <span class="count">{{ column.cards.length }}</span>
+                </chronos-name-editor>
               </div>
               <ul class="kanban-cards">
                 @for (card of column.cards; track card.id) {
-                  <li class="kanban-card" draggable="true" (dragstart)="onDragStart($event, column.id, card.id)" (dragend)="onDragEnd()">
-                    <div class="kanban-card-title">{{ card.title }}</div>
+                  <li class="kanban-card" [attr.draggable]="!cardName.editing()" (dragstart)="onDragStart($event, column.id, card.id)" (dragend)="onDragEnd()">
+                    <chronos-name-editor
+                      #cardName
+                      [name]="card.title"
+                      deleteQuestion="Delete this card?"
+                      (renamed)="renameCard(board.id, column.id, card.id, $event)"
+                      (deleted)="deleteCard(board.id, column.id, card.id)">
+                      <div class="kanban-card-title">{{ card.title }}</div>
+                    </chronos-name-editor>
                     @if (card.ganttTaskId && taskNames().get(card.ganttTaskId); as taskName) {
                       <a class="kanban-card-task" [routerLink]="['/projects', board.projectId, 'gantt']">↳ {{ taskName }}</a>
                     }
@@ -143,6 +165,7 @@ import { errorMessage } from '../../shared/http-error';
 
       h2 {
         margin: 0;
+        overflow-wrap: anywhere;
         font-size: var(--font-size-xl);
       }
     }
@@ -212,13 +235,13 @@ import { errorMessage } from '../../shared/http-error';
     }
 
     .column-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 2px var(--space-1) 0;
+      padding: 2px 0 0 var(--space-1);
 
       h3 {
+        flex: 1;
+        min-width: 0;
         margin: 0;
+        overflow-wrap: anywhere;
         font-size: var(--font-size-sm);
         font-weight: 650;
       }
@@ -267,6 +290,9 @@ import { errorMessage } from '../../shared/http-error';
     }
 
     .kanban-card-title {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
       font-size: var(--font-size-sm);
       font-weight: 600;
       line-height: 1.35;
@@ -337,6 +363,9 @@ import { errorMessage } from '../../shared/http-error';
 })
 export class KanbanBoardComponent {
   boardId = input.required<string>();
+  // For the page's own list of boards; everything else about a board stays in here.
+  renamed = output<void>();
+  deleted = output<string>();
 
   private readonly boardService = inject(BoardService);
   private readonly userService = inject(UserService);
@@ -354,6 +383,12 @@ export class KanbanBoardComponent {
     () => new Map((this.linkedProject()?.tasks ?? []).map((task) => [task.id, task.name] as const))
   );
 
+  protected readonly deleteBoardQuestion = computed(() => {
+    const cards = (this.resource.value()?.columns ?? []).reduce((count, column) => count + column.cards.length, 0);
+    if (cards === 0) return 'Delete this board?';
+    return `Delete this board and its ${cards === 1 ? 'card' : `${cards} cards`}?`;
+  });
+
   protected readonly newColumnName = signal('');
   protected readonly newCardTitles = signal<Record<string, string>>({});
   protected readonly newCardTaskIds = signal<Record<string, string>>({});
@@ -364,7 +399,8 @@ export class KanbanBoardComponent {
     const name = this.newColumnName();
     if (!name) return;
 
-    const order = board.columns.length;
+    // Not the number of columns: once one in the middle is deleted, that is an order already taken.
+    const order = Math.max(-1, ...board.columns.map((column) => column.order)) + 1;
     this.boardService.createColumn(board.id, { name, order }).subscribe({
       next: () => {
         this.newColumnName.set('');
@@ -435,19 +471,55 @@ export class KanbanBoardComponent {
   // columnId = the card's current column. Same-column/empty targets are ignored client-side.
   moveCard(boardId: string, columnId: string, cardId: string, targetColumnId: string): void {
     if (!targetColumnId || targetColumnId === columnId) return;
-    this.actionError.set(null);
-    this.boardService.moveCard(boardId, columnId, cardId, { targetColumnId }).subscribe({
-      next: () => this.resource.reload(),
-      error: (err) => this.actionError.set(errorMessage(err, 'Could not move card.'))
-    });
+    this.mutate(this.boardService.moveCard(boardId, columnId, cardId, { targetColumnId }), 'Could not move card.');
   }
 
   // userId null unassigns.
   assign(boardId: string, columnId: string, cardId: string, userId: string | null): void {
+    this.mutate(this.boardService.assignCardUser(boardId, columnId, cardId, { userId }), 'Could not assign card.');
+  }
+
+  renameBoard(boardId: string, name: string): void {
+    this.mutate(this.boardService.rename(boardId, { name }), 'Could not rename board.', () => this.renamed.emit());
+  }
+
+  // No reload: the board is gone, and the page moves on to another one.
+  deleteBoard(boardId: string): void {
     this.actionError.set(null);
-    this.boardService.assignCardUser(boardId, columnId, cardId, { userId }).subscribe({
-      next: () => this.resource.reload(),
-      error: (err) => this.actionError.set(errorMessage(err, 'Could not assign card.'))
+    this.boardService.delete(boardId).subscribe({
+      next: () => this.deleted.emit(boardId),
+      error: (err) => this.actionError.set(errorMessage(err, 'Could not delete board.'))
+    });
+  }
+
+  renameColumn(boardId: string, columnId: string, name: string): void {
+    this.mutate(this.boardService.renameColumn(boardId, columnId, { name }), 'Could not rename column.');
+  }
+
+  deleteColumn(boardId: string, columnId: string): void {
+    this.mutate(this.boardService.deleteColumn(boardId, columnId), 'Could not delete column.');
+  }
+
+  renameCard(boardId: string, columnId: string, cardId: string, title: string): void {
+    this.mutate(this.boardService.renameCard(boardId, columnId, cardId, { title }), 'Could not rename card.');
+  }
+
+  deleteCard(boardId: string, columnId: string, cardId: string): void {
+    this.mutate(this.boardService.deleteCard(boardId, columnId, cardId), 'Could not delete card.');
+  }
+
+  // Reloads on failure too: the usual reason is that someone else has just moved or deleted it.
+  private mutate(request: Observable<unknown>, fallbackError: string, done?: () => void): void {
+    this.actionError.set(null);
+    request.subscribe({
+      next: () => {
+        this.resource.reload();
+        done?.();
+      },
+      error: (err) => {
+        this.actionError.set(errorMessage(err, fallbackError));
+        this.resource.reload();
+      }
     });
   }
 }

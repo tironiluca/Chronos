@@ -24,11 +24,27 @@ public class KanbanColumn : Entity
         Order = order;
     }
 
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Column name is required.", nameof(name));
+
+        Name = name;
+    }
+
     public KanbanCard AddCard(string title, Guid? ganttTaskId = null)
     {
         var card = new KanbanCard(Id, title, ganttTaskId);
         _cards.Add(card);
         return card;
+    }
+
+    public void RemoveCard(Guid cardId)
+    {
+        var card = _cards.FirstOrDefault(c => c.Id == cardId)
+            ?? throw new InvalidOperationException($"Card '{cardId}' was not found.");
+
+        _cards.Remove(card);
     }
 
     // Board.MoveCard is the only caller -- moving a card is a board-level operation, since it

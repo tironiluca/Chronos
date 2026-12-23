@@ -113,6 +113,7 @@ just constructed) needs its entry explicitly marked `Added`, or EF's change trac
 new owned entity for an existing one and the save fails.
 
 Editing tasks (same scoping, `204`/`400`):
+- `PATCH /api/projects/{id}/tasks/{taskId}/name` — `{ "name" }` (1 to 200 characters).
 - `PATCH /api/projects/{id}/tasks/{taskId}/schedule` — `{ "startDate", "endDate" }` (end inclusive, `>=` start).
 - `PATCH /api/projects/{id}/tasks/{taskId}/progress` — `{ "progressPercent": 0..100 }`.
 - `POST /api/projects/{id}/tasks/{taskId}/dependencies` — `{ "predecessorTaskId", "type"?, "lagDays"? }`
@@ -121,13 +122,16 @@ Editing tasks (same scoping, `204`/`400`):
   the task itself, is already a predecessor, or the edge would close a cycle (checked by
   `Project.AddTaskDependency` over the whole task graph).
 - `DELETE /api/projects/{id}/tasks/{taskId}/dependencies/{predecessorTaskId}`.
+- `DELETE /api/projects/{id}/tasks/{taskId}` — nothing keeps a reference to it: tasks that depended on
+  it no longer do, its subtasks move up to its own parent (`Project.RemoveTask`), and cards that point
+  at it stay with `ganttTaskId` null.
 
 Dependencies are informational: rescheduling doesn't enforce them server-side.
 
 Frontend: `/projects` (list + create, links to each Gantt page), `/projects/:projectId/gantt`
 (`ProjectGanttPageComponent`: loads the project, adds tasks, renders `GanttChartComponent`, lists
-linked Kanban boards; one `GanttTaskEditorComponent` per task for assignee, dates, progress and
-dependencies — the predecessor picker hides tasks that would close a cycle). Dragging/resizing a
+linked Kanban boards; one `GanttTaskEditorComponent` per task for name, assignee, dates, progress,
+dependencies and deleting — the predecessor picker hides tasks that would close a cycle). Dragging/resizing a
 bar or its progress handle on the chart saves too (`IGanttRenderer` handlers → chart outputs →
 the same PATCH endpoints); Frappe also drags a bar's dependents, and each moved bar is saved. A
 rejected edit reloads the project so the chart snaps back to the server's dates), and `/project-load` (project × ISO-week grid, one quarter at a time, cell =
@@ -150,12 +154,23 @@ its originating Gantt task without duplicating schedule data); `PATCH
 assigns/unassigns a card, same pattern as task assignment; `PATCH
 /api/boards/{id}/columns/{columnId}/cards/{cardId}/column` (body `{ "targetColumnId": <guid> }`)
 moves a card to another column of the same board (appended — cards have no in-column order yet),
-via `Board.MoveCard`. No extra authorization policy beyond
+via `Board.MoveCard`.
+
+Renaming and deleting (same scoping, `204`/`400`; a name or title has 1 to 200 characters):
+- `PATCH /api/boards/{id}/name` and `PATCH /api/boards/{id}/columns/{columnId}/name` — `{ "name" }`.
+- `PATCH /api/boards/{id}/columns/{columnId}/cards/{cardId}/title` — `{ "title" }`.
+- `DELETE /api/boards/{id}/columns/{columnId}/cards/{cardId}`.
+- `DELETE /api/boards/{id}/columns/{columnId}` — only an empty column (`Board.RemoveColumn`).
+- `DELETE /api/boards/{id}` — with its columns and cards.
+
+No extra authorization policy beyond
 authentication, same as Project/GanttTask. `BoardRepository.TrackNewColumn`/`TrackNewCard` apply
 the same explicit-`Added`-marking fix as `ProjectRepository.TrackNewTask`, needed at both owned
 levels here.
 
-Frontend: `/boards` (`KanbanBoardsPageComponent` + `KanbanBoardComponent`). Cards are assigned via
+Frontend: `/boards` (`KanbanBoardsPageComponent` + `KanbanBoardComponent`). The pencil next to a board,
+column or card is `NameEditorComponent` (`shared/ui`): rename, or delete after a second click
+(`ConfirmDeleteComponent`, also in the task editor). Cards are assigned via
 an assignee picker over `GET /api/users/directory` (any org member; id/display name/department only —
 email/role lookup via `GET /api/users?email=` stays `AdminOnly`). A board can be linked
 to a project when created; a linked board links to that project's Gantt page, and new cards on it

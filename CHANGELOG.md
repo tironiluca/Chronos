@@ -24,6 +24,8 @@ the same pull request as the change.
   (`Registration:AllowNewOrganizations`, [deployment.md](docs/deployment.md#vercel-and-supabase)).
 - A *Group leave* page with every company's leave, month by month, for people with the new group Admin
   permission ([deployment.md](docs/deployment.md#group-admins)). Each company still approves its own.
+- Boards, columns, cards and tasks can be renamed and deleted. Deleting asks first, and a column has to be
+  empty ([features.md](docs/features.md#boards)).
 - You stay signed in for 14 days from your last visit, instead of being logged out after an hour. Logging
   out reaches every open tab.
 - A page to change your password, next to *Log out*.

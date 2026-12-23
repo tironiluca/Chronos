@@ -28,6 +28,17 @@ public class KanbanCard : Entity
         GanttTaskId = ganttTaskId;
     }
 
+    public void Rename(string title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Card title is required.", nameof(title));
+
+        Title = title;
+    }
+
+    // Only via Board.UnlinkTask, when the task is deleted.
+    internal void UnlinkTask() => GanttTaskId = null;
+
     // Only via Board.MoveCard (through KanbanColumn.AttachCard), so the card and the column
     // collections can't disagree about where the card lives.
     internal void MoveToColumn(Guid columnId) => ColumnId = columnId;

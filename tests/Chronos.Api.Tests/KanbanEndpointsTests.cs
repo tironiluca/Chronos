@@ -209,4 +209,102 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    private Task<System.Text.Json.JsonElement> GetBoardAsync(Guid boardId) =>
+        _client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/boards/{boardId}");
+
+    [Fact]
+    public async Task Rename_BoardColumnAndCard_ShowsTheNewNames()
+    {
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-renamer@example.com"));
+        var boardId = await CreateBoardAsync("Lien 3");
+        var column = (await GetBoardAsync(boardId)).GetProperty("columns")[0].GetProperty("id").GetGuid();
+        var cardId = await CreateCardAsync(boardId, column, "Instal PLC");
+
+        var responses = new[]
+        {
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/name", new { Name = "Line 3" }),
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/columns/{column}/name", new { Name = "Backlog" }),
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/columns/{column}/cards/{cardId}/title", new { Title = "Install PLC" })
+        };
+
+        responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.NoContent);
+        var board = await GetBoardAsync(boardId);
+        board.GetProperty("name").GetString().Should().Be("Line 3");
+        board.GetProperty("columns")[0].GetProperty("name").GetString().Should().Be("Backlog");
+        board.GetProperty("columns")[0].GetProperty("cards")[0].GetProperty("title").GetString().Should().Be("Install PLC");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public async Task Rename_ToNothing_ReturnsBadRequest(string? name)
+    {
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), $"board-renamer-{Guid.NewGuid():N}@example.com"));
+        var boardId = await CreateBoardAsync();
+        var column = await CreateColumnAsync(boardId);
+        var cardId = await CreateCardAsync(boardId, column);
+
+        var responses = new[]
+        {
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/name", new { Name = name }),
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/columns/{column}/name", new { Name = name }),
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/columns/{column}/cards/{cardId}/title", new { Title = name })
+        };
+
+        responses.Should().OnlyContain(r => r.StatusCode == HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Delete_CardThenColumnThenBoard_RemovesEach_AndAColumnWithCardsIsRefused()
+    {
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-deleter-1@example.com"));
+        var boardId = await CreateBoardAsync();
+        var column = await CreateColumnAsync(boardId, "Blocked", 3);
+        var cardId = await CreateCardAsync(boardId, column);
+
+        var refused = await _client.DeleteAsync($"/api/boards/{boardId}/columns/{column}");
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadFromJsonAsync<string>()).Should().Be("Column 'Blocked' still has cards. Move or delete them first.");
+
+        (await _client.DeleteAsync($"/api/boards/{boardId}/columns/{column}/cards/{cardId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await _client.DeleteAsync($"/api/boards/{boardId}/columns/{column}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await GetBoardAsync(boardId)).GetProperty("columns").EnumerateArray()
+            .Select(c => c.GetProperty("name").GetString()).Should().Equal("To Do", "In Progress", "Done");
+
+        (await _client.DeleteAsync($"/api/boards/{boardId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await _client.GetAsync($"/api/boards/{boardId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await _client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/boards")).GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task RenameAndDelete_ForBoardInAnotherOrganization_ReturnTheSameNotFound_AndChangeNothing()
+    {
+        var owner = await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-deleter-2@example.com");
+        UseToken(owner);
+        var boardId = await CreateBoardAsync();
+        var column = (await GetBoardAsync(boardId)).GetProperty("columns")[0].GetProperty("id").GetGuid();
+        var cardId = await CreateCardAsync(boardId, column);
+        var before = (await GetBoardAsync(boardId)).GetRawText();
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-deleter-intruder@example.com"));
+
+        var responses = new[]
+        {
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/name", new { Name = "Mine" }),
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/columns/{column}/name", new { Name = "Mine" }),
+            await _client.PatchAsJsonAsync($"/api/boards/{boardId}/columns/{column}/cards/{cardId}/title", new { Title = "Mine" }),
+            await _client.DeleteAsync($"/api/boards/{boardId}/columns/{column}/cards/{cardId}"),
+            await _client.DeleteAsync($"/api/boards/{boardId}/columns/{column}"),
+            await _client.DeleteAsync($"/api/boards/{boardId}")
+        };
+
+        foreach (var response in responses)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadFromJsonAsync<string>()).Should().Be($"Board '{boardId}' was not found.");
+        }
+        UseToken(owner);
+        (await GetBoardAsync(boardId)).GetRawText().Should().Be(before);
+    }
 }

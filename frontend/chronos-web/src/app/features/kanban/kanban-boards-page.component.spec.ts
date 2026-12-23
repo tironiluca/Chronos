@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { of, throwError } from 'rxjs';
 import { KanbanBoardsPageComponent } from './kanban-boards-page.component';
@@ -102,5 +102,32 @@ describe('KanbanBoardsPageComponent', () => {
 
     expect(fixture.componentInstance['selectedBoardId']()).toBeNull();
     expect(fixture.componentInstance['activeBoardId']()).toBe('board-a');
+  });
+
+  it('drops a deleted board at once, opens the next one and forgets the address that asked for it', () => {
+    const fakeService = createFakeBoardService([
+      { id: 'board-a', organizationId: 'org-1', name: 'A', projectId: null },
+      { id: 'board-b', organizationId: 'org-1', name: 'B', projectId: null }
+    ]);
+    const fixture = setup(fakeService, 'board-a');
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+
+    fixture.componentInstance.onDeleted('board-a');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance['activeBoardId']()).toBe('board-b');
+    expect(Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.chip')).map((chip) => chip.textContent!.trim())).toEqual(['B']);
+    expect(fakeService.reloadSpy).toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith([], expect.objectContaining({ queryParams: { boardId: null }, replaceUrl: true }));
+  });
+
+  it('is back to the empty state after the last board is deleted', () => {
+    const fixture = setup(createFakeBoardService([{ id: 'board-a', organizationId: 'org-1', name: 'A', projectId: null }]));
+
+    fixture.componentInstance.onDeleted('board-a');
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance['activeBoardId']()).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('No boards yet');
   });
 });

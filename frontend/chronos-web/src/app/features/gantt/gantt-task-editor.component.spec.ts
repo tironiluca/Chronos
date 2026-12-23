@@ -27,7 +27,8 @@ describe('GanttTaskEditorComponent', () => {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
     const query = <T extends Element>(selector: string) => element.querySelector<T & Element>(selector) as T;
-    return { fixture, element, query };
+    const button = (text: string) => Array.from(element.querySelectorAll('button')).find((b) => b.textContent!.trim() === text)!;
+    return { fixture, element, query, button };
   }
 
   function type(input: HTMLInputElement, value: string) {
@@ -36,19 +37,19 @@ describe('GanttTaskEditorComponent', () => {
   }
 
   it('emits a reschedule with the edited dates', () => {
-    const { fixture, query } = setup(docs);
+    const { fixture, query, button } = setup(docs);
     const emitted: unknown[] = [];
     fixture.componentInstance.reschedule.subscribe((e) => emitted.push(e));
 
     type(query<HTMLInputElement>('input[aria-label="End date for Docs"]'), '2026-01-22');
     fixture.detectChanges();
-    query<HTMLButtonElement>('form button[type="submit"]').click();
+    button('Reschedule').click();
 
     expect(emitted).toEqual([{ startDate: '2026-01-19', endDate: '2026-01-22' }]);
   });
 
   it('blocks an inverted range and says why', () => {
-    const { fixture, query, element } = setup(docs);
+    const { fixture, query, element, button } = setup(docs);
     const emitted: unknown[] = [];
     fixture.componentInstance.reschedule.subscribe((e) => emitted.push(e));
 
@@ -58,7 +59,7 @@ describe('GanttTaskEditorComponent', () => {
 
     expect(emitted).toEqual([]);
     expect(element.textContent).toContain('End date cannot precede start date.');
-    expect(query<HTMLButtonElement>('form button[type="submit"]').disabled).toBe(true);
+    expect(button('Reschedule').disabled).toBe(true);
   });
 
   it('emits progress only for a changed whole number in 0..100', () => {
@@ -134,5 +135,43 @@ describe('GanttTaskEditorComponent', () => {
     select.dispatchEvent(new Event('change'));
 
     expect(emitted).toEqual(['user-1']);
+  });
+
+  it('emits a new name, trimmed, and only when it is one', () => {
+    const { fixture, query, button } = setup(docs);
+    const emitted: string[] = [];
+    fixture.componentInstance.rename.subscribe((name) => emitted.push(name));
+    const input = query<HTMLInputElement>('input[aria-label="New name for Docs"]');
+
+    for (const unchanged of ['Docs', ' Docs ', '  ']) {
+      type(input, unchanged);
+      fixture.detectChanges();
+      expect(button('Rename').disabled).toBe(true);
+    }
+    type(input, ' Manuals ');
+    fixture.detectChanges();
+    button('Rename').click();
+
+    expect(emitted).toEqual(['Manuals']);
+  });
+
+  it('says what depends on it before deleting', () => {
+    const { fixture, element, button } = setup(design);
+    let deleted = 0;
+    fixture.componentInstance.delete.subscribe(() => deleted++);
+
+    button('Delete').click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Delete this task? “Build” will no longer depend on it.');
+    expect(deleted).toBe(0);
+
+    button('Delete').click();
+    expect(deleted).toBe(1);
+
+    fixture.componentRef.setInput('tasks', [design, build, test, { ...docs, dependencies: ['design'] }]);
+    fixture.detectChanges();
+    button('Delete').click();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Delete this task? 2 tasks will no longer depend on it.');
   });
 });

@@ -31,6 +31,13 @@ public class BoardRepository : IBoardRepository
             .Where(b => b.OrganizationId == organizationId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Board>> GetByLinkedTaskAsync(Guid organizationId, Guid ganttTaskId, CancellationToken cancellationToken = default) =>
+        await _context.Boards
+            .Include(b => b.Columns)
+            .ThenInclude(c => c.Cards)
+            .Where(b => b.OrganizationId == organizationId && b.Columns.Any(c => c.Cards.Any(card => card.GanttTaskId == ganttTaskId)))
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(Board board, CancellationToken cancellationToken = default) =>
         await _context.Boards.AddAsync(board, cancellationToken);
 
@@ -43,6 +50,8 @@ public class BoardRepository : IBoardRepository
     // Same reasoning as TrackNewColumn, one level deeper: for a card added to an already-persisted
     // column.
     public void TrackNewCard(KanbanCard card) => _context.Entry(card).State = EntityState.Added;
+
+    public void Remove(Board board) => _context.Boards.Remove(board);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
         _context.SaveChangesAsync(cancellationToken);

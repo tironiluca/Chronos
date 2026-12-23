@@ -75,4 +75,16 @@ public class GanttTaskTests
 
         act.Should().Throw<InvalidOperationException>();
     }
+
+    [Fact]
+    public void Rename_ChangesTheName_AndRefusesAnEmptyOne()
+    {
+        var task = new GanttTask(Guid.NewGuid(), "Instal PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
+
+        task.Rename("Install PLC");
+
+        task.Name.Should().Be("Install PLC");
+        task.Invoking(t => t.Rename(" ")).Should().Throw<ArgumentException>();
+        task.Name.Should().Be("Install PLC");
+    }
 }

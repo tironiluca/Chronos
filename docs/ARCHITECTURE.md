@@ -41,13 +41,14 @@ scripts/                         build-site.sh, the GitHub Pages site
 - **Invariants live in the domain.** An aggregate throws; its handler turns
   `InvalidOperationException`/`ArgumentException` into a failed `Result`, which the endpoint returns
   as a `400`. Checks that need the whole aggregate belong to its root: `Project.AddTaskDependency`
-  walks the task graph for cycles, `Board.MoveCard` is the only way to move a card, so a card can't
-  reach another board or organization.
+  walks the task graph for cycles, `Project.RemoveTask` clears what referred to a deleted task, and
+  `Board.MoveCard` is the only way to move a card, so a card can't reach another board or organization.
 - **Validation runs before the handler.** `ValidationBehavior` runs every FluentValidation validator
   in the MediatR pipeline and short-circuits with a failed `Result`. Requests return `Result` or
   `Result<T>`, or the behavior doesn't apply to them.
 - **Aggregates refer to each other by id only.** `User.OrganizationId`, `Department.ParentDepartmentId`
-  and `Board.ProjectId` are plain values, not EF relationships.
+  and `Board.ProjectId` are plain values, not EF relationships. No foreign key cleans up after a delete,
+  so its handler does: `DeleteGanttTaskCommandHandler` clears the link of the task's cards.
 - **Application never touches the `DbContext`.** It goes through the repository interfaces, also for a
   read across several aggregates, which it joins in memory.
 - **Queries stay portable LINQ** across SQL Server, SQLite and PostgreSQL; a model change gets a

@@ -1,3 +1,4 @@
+using Chronos.Domain.Kanban;
 using Chronos.Domain.Leave;
 using Chronos.Domain.Projects;
 using Chronos.Domain.Users;
@@ -174,4 +175,56 @@ public class PostgreSqlRepositoryTests : IClassFixture<PostgreSqlContainerFixtur
 
         found.Select(l => l.Id).Should().BeEquivalentTo(new[] { intoIt.Id, approved.Id });
     }
+
+    // The rows go, not only the objects: read back through the tables, since a deleted parent hides
+    // what was left behind.
+    [Fact]
+    public async Task DeletingTasksCardsColumnsAndBoards_LeavesNoRowsBehind_OnPostgreSql()
+    {
+        var (projects, boards) = (new ProjectRepository(_context), new BoardRepository(_context));
+        var organizationId = Guid.NewGuid();
+        var project = new Project(organizationId, "Line 3 Upgrade", "L3U", new DateOnly(2026, 1, 1));
+        var design = project.AddTask("Design", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
+        var build = project.AddTask("Build", new DateOnly(2026, 1, 12), new DateOnly(2026, 1, 20));
+        var handover = project.AddTask("Handover", new DateOnly(2026, 1, 21), new DateOnly(2026, 1, 22));
+        project.AddTaskDependency(build.Id, design.Id, DependencyType.FinishToStart);
+        project.AddTaskDependency(handover.Id, build.Id, DependencyType.FinishToStart);
+        await projects.AddAsync(project);
+        var board = new Board(organizationId, "Line 3 Kanban", project.Id);
+        var todo = board.AddColumn("To Do", 0);
+        var empty = board.AddColumn("Blocked", 1);
+        var linked = todo.AddCard("Order parts", build.Id);
+        var dropped = todo.AddCard("Added twice");
+        await boards.AddAsync(board);
+        await boards.AddAsync(new Board(organizationId, "Unlinked"));
+        await boards.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "GanttTaskDependencies" WHERE "GanttTaskId" = {build.Id}""")).Should().Be(1);
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "KanbanCards" WHERE "ColumnId" = {todo.Id}""")).Should().Be(2);
+
+        (await projects.GetByIdAsync(project.Id))!.RemoveTask(build.Id);
+        (await boards.GetByLinkedTaskAsync(Guid.NewGuid(), build.Id)).Should().BeEmpty();
+        var reloaded = (await boards.GetByLinkedTaskAsync(organizationId, build.Id)).Should().ContainSingle().Subject;
+        reloaded.UnlinkTask(build.Id);
+        reloaded.RemoveColumn(empty.Id);
+        reloaded.Columns.Single().RemoveCard(dropped.Id);
+        await projects.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var tasks = (await projects.GetByIdAsync(project.Id))!.Tasks;
+        tasks.Select(t => t.Name).Should().BeEquivalentTo("Design", "Handover");
+        tasks.SelectMany(t => t.Dependencies).Should().BeEmpty();
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "GanttTaskDependencies" WHERE "GanttTaskId" = {build.Id}""")).Should().Be(0);
+        var kept = (await boards.GetByIdAsync(board.Id))!;
+        kept.Columns.Should().ContainSingle().Which.Cards.Should().ContainSingle(c => c.Id == linked.Id && c.GanttTaskId == null);
+
+        boards.Remove(kept);
+        await boards.SaveChangesAsync();
+
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "Boards" WHERE "Id" = {board.Id}""")).Should().Be(0);
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "KanbanColumns" WHERE "BoardId" = {board.Id}""")).Should().Be(0);
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "KanbanCards" WHERE "ColumnId" = {todo.Id}""")).Should().Be(0);
+    }
+
+    private Task<int> CountAsync(FormattableString sql) => _context.Database.SqlQuery<int>(sql).SingleAsync();
 }

@@ -255,4 +255,64 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
+
+    [Fact]
+    public async Task PatchName_ShowsTheNewName_AndRefusesAnEmptyOne()
+    {
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-renamer@example.com");
+        var taskId = await CreateTaskAsync(projectId, "Instal PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
+
+        (await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/name", new { Name = "Install PLC" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/name", new { Name = " " })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        (await GetTaskAsync(projectId, taskId)).GetProperty("name").GetString().Should().Be("Install PLC");
+    }
+
+    [Fact]
+    public async Task DeleteTask_DropsItsDependents_AndKeepsItsCardWithoutTheLink()
+    {
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-deleter-1@example.com");
+        var design = await CreateTaskAsync(projectId, "Design", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
+        var build = await CreateTaskAsync(projectId, "Build", new DateOnly(2026, 1, 12), new DateOnly(2026, 1, 20));
+        await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks/{build}/dependencies", new { PredecessorTaskId = design });
+        var boardId = await (await _client.PostAsJsonAsync("/api/boards", new { Name = "Line 3 Kanban", ProjectId = projectId })).Content.ReadFromJsonAsync<Guid>();
+        async Task<System.Text.Json.JsonElement> FirstColumnAsync() =>
+            (await _client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/boards/{boardId}")).GetProperty("columns")[0];
+        var column = (await FirstColumnAsync()).GetProperty("id").GetGuid();
+        foreach (var (title, taskId) in new[] { ("Draw it", design), ("Order parts", build) })
+            await _client.PostAsJsonAsync($"/api/boards/{boardId}/columns/{column}/cards", new { Title = title, GanttTaskId = taskId });
+
+        var response = await _client.DeleteAsync($"/api/projects/{projectId}/tasks/{design}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var tasks = await _client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/projects/{projectId}/tasks");
+        tasks.EnumerateArray().Select(t => t.GetProperty("id").GetGuid()).Should().Equal(build);
+        tasks[0].GetProperty("dependencies").GetArrayLength().Should().Be(0);
+        (await FirstColumnAsync()).GetProperty("cards").EnumerateArray()
+            .ToDictionary(c => c.GetProperty("title").GetString()!, c => c.GetProperty("ganttTaskId").GetString())
+            .Should().BeEquivalentTo(new Dictionary<string, string?> { ["Draw it"] = null, ["Order parts"] = build.ToString() });
+    }
+
+    [Fact]
+    public async Task RenameAndDelete_ForProjectInAnotherOrganization_ReturnTheSameNotFound()
+    {
+        var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-deleter-2@example.com");
+        var taskId = await CreateTaskAsync(projectId, "Design", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
+        var owner = _client.DefaultRequestHeaders.Authorization;
+        _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer",
+            await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "task-deleter-intruder@example.com"));
+
+        foreach (var response in new[]
+        {
+            await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/name", new { Name = "Mine" }),
+            await _client.DeleteAsync($"/api/projects/{projectId}/tasks/{taskId}")
+        })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadFromJsonAsync<string>()).Should().Be($"Project '{projectId}' was not found.");
+        }
+
+        _client.DefaultRequestHeaders.Authorization = owner;
+        (await GetTaskAsync(projectId, taskId)).GetProperty("name").GetString().Should().Be("Design");
+    }
 }

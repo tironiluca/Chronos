@@ -87,8 +87,9 @@ export class DemoApi {
     ['POST', /^\/api\/projects$/, (_caller, _ids, { body }) => this.createProject(body as Body)],
     ['GET', /^\/api\/projects\/([^/]+)$/, (_caller, [id]) => ok(this.project(id))],
     ['POST', /^\/api\/projects\/([^/]+)\/tasks$/, (_caller, [id], { body }) => this.createTask(this.project(id), body as Body)],
-    ['PATCH', /^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/(assignee|schedule|progress)$/, (_caller, [id, taskId, field], { body }) =>
+    ['PATCH', /^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/(name|assignee|schedule|progress)$/, (_caller, [id, taskId, field], { body }) =>
       this.updateTask(this.task(this.project(id), taskId), field, body as Body)],
+    ['DELETE', /^\/api\/projects\/([^/]+)\/tasks\/([^/]+)$/, (_caller, [id, taskId]) => this.deleteTask(this.project(id), taskId)],
     ['POST', /^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/dependencies$/, (_caller, [id, taskId], { body }) =>
       this.addDependency(this.project(id), taskId, String((body as Body)['predecessorTaskId']))],
     ['DELETE', /^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/dependencies\/([^/]+)$/, (_caller, [id, taskId, predecessorId]) => {
@@ -102,11 +103,31 @@ export class DemoApi {
       ok([...this.state.boards].sort(byName).map(({ id, organizationId, name, projectId }) => ({ id, organizationId, name, projectId })))],
     ['POST', /^\/api\/boards$/, (_caller, _ids, { body }) => this.createBoard(body as Body)],
     ['GET', /^\/api\/boards\/([^/]+)$/, (_caller, [id]) => ok(this.board(id))],
+    ['PATCH', /^\/api\/boards\/([^/]+)\/name$/, (_caller, [id], { body }) => {
+      this.board(id).name = text(body as Body, 'name', 'Name');
+      return noContent();
+    }],
+    ['DELETE', /^\/api\/boards\/([^/]+)$/, (_caller, [id]) => {
+      const board = this.board(id);
+      this.state.boards = this.state.boards.filter((other) => other !== board);
+      return noContent();
+    }],
     ['POST', /^\/api\/boards\/([^/]+)\/columns$/, (_caller, [id], { body }) => {
       const board = this.board(id);
-      const column = this.newColumn(board.id, text(body as Body, 'name', 'Name'), board.columns.length);
+      const column = this.newColumn(board.id, text(body as Body, 'name', 'Name'), Number((body as Body)['order']));
       board.columns.push(column);
       return created(column.id);
+    }],
+    ['PATCH', /^\/api\/boards\/([^/]+)\/columns\/([^/]+)\/name$/, (_caller, [id, columnId], { body }) => {
+      this.column(this.board(id), columnId).name = text(body as Body, 'name', 'Name');
+      return noContent();
+    }],
+    ['DELETE', /^\/api\/boards\/([^/]+)\/columns\/([^/]+)$/, (_caller, [id, columnId]) => {
+      const board = this.board(id);
+      const column = this.column(board, columnId);
+      if (column.cards.length > 0) throw new Rejected(`Column '${column.name}' still has cards. Move or delete them first.`);
+      board.columns = board.columns.filter((other) => other !== column);
+      return noContent();
     }],
     ['POST', /^\/api\/boards\/([^/]+)\/columns\/([^/]+)\/cards$/, (_caller, [id, columnId], { body }) => {
       const column = this.column(this.board(id), columnId);
@@ -119,6 +140,16 @@ export class DemoApi {
       };
       column.cards.push(card);
       return created(card.id);
+    }],
+    ['PATCH', /^\/api\/boards\/([^/]+)\/columns\/([^/]+)\/cards\/([^/]+)\/title$/, (_caller, [id, columnId, cardId], { body }) => {
+      this.card(this.column(this.board(id), columnId), cardId).title = text(body as Body, 'title', 'Title');
+      return noContent();
+    }],
+    ['DELETE', /^\/api\/boards\/([^/]+)\/columns\/([^/]+)\/cards\/([^/]+)$/, (_caller, [id, columnId, cardId]) => {
+      const column = this.column(this.board(id), columnId);
+      const card = this.card(column, cardId);
+      column.cards = column.cards.filter((other) => other !== card);
+      return noContent();
     }],
     ['PATCH', /^\/api\/boards\/([^/]+)\/columns\/([^/]+)\/cards\/([^/]+)\/assignee$/, (_caller, [id, columnId, cardId], { body }) => {
       this.card(this.column(this.board(id), columnId), cardId).assignedUserId = this.assignee(body as Body);
@@ -256,9 +287,22 @@ export class DemoApi {
   }
 
   private updateTask(task: GanttTaskDto, field: string, body: Body): DemoResponse {
-    if (field === 'assignee') task.assignedUserId = this.assignee(body);
+    if (field === 'name') task.name = text(body, 'name', 'Name');
+    else if (field === 'assignee') task.assignedUserId = this.assignee(body);
     else if (field === 'schedule') Object.assign(task, this.period(body));
     else task.progressPercent = Number(body['progressPercent']);
+    return noContent();
+  }
+
+  private deleteTask(project: ProjectDto, taskId: string): DemoResponse {
+    const task = this.task(project, taskId);
+    project.tasks = project.tasks.filter((other) => other !== task);
+    for (const other of project.tasks) {
+      other.dependencies = other.dependencies.filter((id) => id !== taskId);
+      if (other.parentTaskId === taskId) other.parentTaskId = task.parentTaskId;
+    }
+    for (const card of this.state.boards.flatMap((board) => board.columns.flatMap((column) => column.cards)))
+      if (card.ganttTaskId === taskId) card.ganttTaskId = null;
     return noContent();
   }
 
