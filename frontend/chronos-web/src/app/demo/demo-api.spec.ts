@@ -156,6 +156,38 @@ describe('demo', () => {
     expect(call('cleo', 'POST', '/api/departments', { name: 'Paint', code: 'PNT' }).status).toBe(403);
   });
 
+  it('renames, closes and deletes a project like the API, deleting for an Admin only', () => {
+    const url = '/api/projects/prj-whm';
+    const project = () => call<ProjectDto>('cleo', 'GET', url).body;
+    const board = () => call<BoardDetailDto>('cleo', 'GET', '/api/boards/brd-whm').body;
+
+    expect(call('cleo', 'PATCH', `${url}/name`, { name: 'Move', code: 'l3u' })).toEqual({
+      status: 400,
+      body: "Project code 'L3U' is already registered for this organization."
+    });
+    expect(call('cleo', 'PATCH', `${url}/name`, { name: ' Move ', code: 'mov' }).status).toBe(204);
+    expect(project()).toMatchObject({ name: 'Move', code: 'MOV', status: 'Planned' });
+
+    expect(call('cleo', 'POST', `${url}/complete`, { endDate: '2027-06-30' }).body).toBe('Only an Active project can be completed. Current status: Planned.');
+    expect(call('cleo', 'POST', `${url}/activate`).status).toBe(204);
+    expect(call('cleo', 'POST', `${url}/complete`, { endDate: '2020-01-01' }).body).toBe(
+      `The project starts on ${project().startDate}, so it cannot end on 2020-01-01.`
+    );
+    expect(call('cleo', 'POST', `${url}/complete`, { endDate: '2027-06-30' }).status).toBe(204);
+    expect(project()).toMatchObject({ status: 'Completed', endDate: '2027-06-30' });
+    expect(call('cleo', 'POST', `${url}/reopen`).status).toBe(204);
+    expect(project()).toMatchObject({ status: 'Active', endDate: null });
+
+    expect(call('ben', 'DELETE', url).status).toBe(403);
+    expect(board().projectId).toBe('prj-whm');
+    const cards = board().columns.flatMap((column) => column.cards).length;
+    expect(call('ada', 'DELETE', url).status).toBe(204);
+    expect(call('ada', 'GET', url).body).toBe("Project 'prj-whm' was not found.");
+    expect(board().projectId).toBeNull();
+    expect(board().columns.flatMap((column) => column.cards)).toHaveLength(cards);
+    expect(board().columns.flatMap((column) => column.cards).filter((card) => card.ganttTaskId)).toEqual([]);
+  });
+
   it('filters availability by department, including what is under it, and by project', () => {
     const rows = (query: string) =>
       call<ResourceAvailabilityDto[]>('cleo', 'GET', `/api/resources/availability?from=2026-12-01&to=2026-12-31${query}`).body;

@@ -1,12 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { throwError } from 'rxjs';
 import { ProjectGanttPageComponent } from './project-gantt-page.component';
 import { GanttChartComponent } from './gantt-chart.component';
 import { GanttTaskEditorComponent } from './gantt-task-editor.component';
 import { GANTT_RENDERER, GanttChangeHandlers, IGanttRenderer } from './gantt-renderer';
+import { UserRole } from '../../core/auth/auth.model';
+import { AuthService } from '../../core/auth/auth.service';
+import { ProjectEditorComponent } from '../projects/project-editor.component';
 import { ProjectService } from '../../core/api/project.service';
 import { BoardService } from '../../core/api/board.service';
 import { BoardDto } from '../../core/api/board.model';
@@ -33,7 +36,7 @@ const boards: BoardDto[] = [
 ];
 
 describe('ProjectGanttPageComponent', () => {
-  function setup(tasks: GanttTaskDto[] = []) {
+  function setup(tasks: GanttTaskDto[] = [], role: UserRole = 'Employee') {
     const fakeRenderer = new FakeGanttRenderer();
     const fakeProjectService = createFakeProjectService([makeProject({ id: 'p1', code: 'L3U', tasks })]);
     TestBed.overrideComponent(GanttChartComponent, {
@@ -50,6 +53,7 @@ describe('ProjectGanttPageComponent', () => {
           }
         },
         { provide: UserService, useValue: createFakeUserService() },
+        { provide: AuthService, useValue: { hasRole: (...roles: UserRole[]) => roles.includes(role) } },
         provideRouter([])
       ]
     });
@@ -225,5 +229,69 @@ describe('ProjectGanttPageComponent', () => {
     expect(fakeProjectService.renameTask).toHaveBeenCalledWith('p1', 't1', { name: 'Install PLC' });
     expect(fakeProjectService.deleteTask).toHaveBeenCalledWith('p1', 't1');
     expect(fakeProjectService.projectReload).toHaveBeenCalledTimes(2);
+  });
+
+  function openEditor(fixture: ReturnType<typeof setup>['fixture']) {
+    const button = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('button')).find((b) => b.textContent!.includes('Edit project'))!;
+    button.click();
+    fixture.detectChanges();
+    return fixture.debugElement.query(By.directive(ProjectEditorComponent)).componentInstance as ProjectEditorComponent;
+  }
+
+  it('renames, starts, completes and reopens the project, reloading it each time', () => {
+    const { fixture, fakeProjectService } = setup();
+    const editor = openEditor(fixture);
+
+    editor.rename.emit({ name: 'Line 4', code: 'L4U' });
+    editor.activate.emit();
+    editor.complete.emit('2026-03-31');
+    editor.reopen.emit();
+
+    expect(fakeProjectService.rename).toHaveBeenCalledWith('p1', { name: 'Line 4', code: 'L4U' });
+    expect(fakeProjectService.activate).toHaveBeenCalledWith('p1');
+    expect(fakeProjectService.complete).toHaveBeenCalledWith('p1', { endDate: '2026-03-31' });
+    expect(fakeProjectService.reopen).toHaveBeenCalledWith('p1');
+    expect(fakeProjectService.projectReload).toHaveBeenCalledTimes(4);
+  });
+
+  it('shows why a change was refused next to the project, not under the tasks', () => {
+    const { fixture, fakeProjectService } = setup();
+    fakeProjectService.rename.mockReturnValue(throwError(() => ({ error: "Project code 'WHM' is already registered for this organization." })));
+    const editor = openEditor(fixture);
+
+    editor.rename.emit({ name: 'Line 3', code: 'WHM' });
+    fixture.detectChanges();
+
+    expect(editor.error()).toContain('already registered');
+    expect(fixture.componentInstance['editError']()).toBeNull();
+  });
+
+  it('closes the project form when another project is opened', () => {
+    const { fixture } = setup();
+    openEditor(fixture);
+    fixture.componentInstance['projectError'].set('Could not rename project.');
+
+    fixture.componentRef.setInput('projectId', 'p2');
+    fixture.detectChanges();
+
+    expect(fixture.debugElement.query(By.directive(ProjectEditorComponent))).toBeNull();
+    expect(fixture.componentInstance['projectError']()).toBeNull();
+  });
+
+  it('offers deleting to an Admin only, and goes back to the projects afterwards', () => {
+    expect(openEditor(setup().fixture).canDelete()).toBe(false);
+    TestBed.resetTestingModule();
+
+    const { fixture, fakeProjectService } = setup([], 'Admin');
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const editor = openEditor(fixture);
+    expect(editor.canDelete()).toBe(true);
+    expect(editor.boardCount()).toBe(1);
+
+    editor.delete.emit();
+
+    expect(fakeProjectService.delete).toHaveBeenCalledWith('p1');
+    expect(fakeProjectService.projectReload).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith(['/projects']);
   });
 });

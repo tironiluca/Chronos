@@ -102,11 +102,18 @@ policy today, any authenticated user in the org can create one. Codes are stored
 are unique within an organization; reusing one is a `400`. `GET /api/projects` lists the
 caller's org's projects and `GET /api/projects/{id}` returns one; both return `ProjectDto` with its
 tasks inlined (each `GanttTaskDto` carries `Dependencies`, the predecessor task ids).
-`POST /api/projects/{id}/tasks`
-adds a `GanttTask` to it; `GET /api/projects/{id}/tasks` lists them; `PATCH
-/api/projects/{id}/tasks/{taskId}/assignee` (body `{ "userId": <guid-or-null> }`) assigns/unassigns
-a task. All three are
-scoped to the caller's own org via the project (and, for assignment, the target user too) — same
+
+Changing one (`204`/`400`, any member unless noted):
+- `PATCH /api/projects/{id}/name` — `{ "name", "code" }`, both required; the code has to be free.
+- `POST /api/projects/{id}/activate` (from `Planned`), `/complete` with `{ "endDate" }` (from `Active`,
+  not before the start) and `/reopen` (from `Completed`, clears the end date). The status informs: tasks
+  can be edited in any of them.
+- `DELETE /api/projects/{id}` (`AdminOnly`) — with its tasks. Its boards stay with `projectId` null, and
+  cards that point at one of its tasks stay with `ganttTaskId` null.
+
+`POST /api/projects/{id}/tasks` adds a `GanttTask` to it; `GET /api/projects/{id}/tasks` lists them;
+`PATCH /api/projects/{id}/tasks/{taskId}/assignee` (body `{ "userId": <guid-or-null> }`)
+assigns/unassigns a task. All three are scoped to the caller's own org via the project (and, for assignment, the target user too) — same
 not-found-for-both-cases pattern as role promotion. See `ProjectRepository.TrackNewTask` for a
 non-obvious EF Core gotcha this surfaced: adding a task to a `Project` reloaded from the DB (not
 just constructed) needs its entry explicitly marked `Added`, or EF's change tracker mistakes the
@@ -129,7 +136,7 @@ Editing tasks (same scoping, `204`/`400`):
 Dependencies are informational: rescheduling doesn't enforce them server-side.
 
 Frontend: `/projects` (list + create, links to each Gantt page), `/projects/:projectId/gantt`
-(`ProjectGanttPageComponent`: loads the project, adds tasks, renders `GanttChartComponent`, lists
+(`ProjectGanttPageComponent`: loads the project, changes it with `ProjectEditorComponent`, adds tasks, renders `GanttChartComponent`, lists
 linked Kanban boards; one `GanttTaskEditorComponent` per task for name, assignee, dates, progress,
 dependencies and deleting — the predecessor picker hides tasks that would close a cycle). Dragging/resizing a
 bar or its progress handle on the chart saves too (`IGanttRenderer` handlers → chart outputs →

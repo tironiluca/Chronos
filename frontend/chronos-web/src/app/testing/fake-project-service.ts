@@ -51,6 +51,11 @@ export function createFakeProjectService(projects: ProjectDto[] = []) {
       };
     },
     create: jest.fn().mockReturnValue(of('project-new')),
+    rename: jest.fn().mockReturnValue(of(undefined)),
+    activate: jest.fn().mockReturnValue(of(undefined)),
+    complete: jest.fn().mockReturnValue(of(undefined)),
+    reopen: jest.fn().mockReturnValue(of(undefined)),
+    delete: jest.fn().mockReturnValue(of(undefined)),
     createTask: jest.fn().mockReturnValue(of('task-new')),
     renameTask: jest.fn().mockReturnValue(of(undefined)),
     deleteTask: jest.fn().mockReturnValue(of(undefined)),

@@ -48,7 +48,8 @@ scripts/                         build-site.sh, the GitHub Pages site
   `Result<T>`, or the behavior doesn't apply to them.
 - **Aggregates refer to each other by id only.** `User.OrganizationId`, `Department.ParentDepartmentId`
   and `Board.ProjectId` are plain values, not EF relationships. No foreign key cleans up after a delete,
-  so its handler does: `DeleteGanttTaskCommandHandler` clears the link of the task's cards.
+  so its handler does: `DeleteGanttTaskCommandHandler` clears the link of the task's cards, and
+  `DeleteProjectCommandHandler` the ones of the project's boards too.
 - **Application never touches the `DbContext`.** It goes through the repository interfaces, also for a
   read across several aggregates, which it joins in memory.
 - **Queries stay portable LINQ** across SQL Server, SQLite and PostgreSQL; a model change gets a

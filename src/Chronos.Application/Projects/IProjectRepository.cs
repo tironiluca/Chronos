@@ -20,5 +20,8 @@ public interface IProjectRepository
     // necessary despite GanttTask being reachable from a tracked Project.
     void TrackNewTask(GanttTask task);
 
+    // Takes the project's tasks with it.
+    void Remove(Project project);
+
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

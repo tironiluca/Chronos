@@ -108,6 +108,25 @@ test('a deleted task leaves its card without the link, and a deleted board opens
   await expect(page).not.toHaveURL(/boardId/);
 });
 
+test('an Admin completes a project and deletes another, whose board stays', async ({ page }) => {
+  await page.goto('demo/#/projects/prj-l3u/gantt');
+  await page.getByRole('button', { name: 'Edit project' }).click();
+  await page.getByRole('button', { name: 'Complete project' }).click();
+  await expect(page.locator('.page-subtitle')).toContainText('Completed');
+  await expect(page.locator('.page-subtitle')).toContainText('ended');
+
+  await page.goto('demo/#/projects/prj-whm/gantt');
+  await page.getByRole('button', { name: 'Edit project' }).click();
+  await page.getByRole('button', { name: 'Delete Warehouse move' }).click();
+  await page.getByRole('button', { name: 'Delete Warehouse move' }).click();
+  await expect(page.locator('.project-name')).toHaveText(['Energy monitoring', 'Line 3 upgrade']);
+  await expect(page.locator('.badge-completed')).toHaveCount(1);
+
+  await page.goto('demo/#/boards?boardId=brd-whm');
+  await expect(page.locator('.board-title h2')).toHaveText('Warehouse move');
+  await expect(page.locator('.gantt-link')).toHaveCount(0);
+});
+
 test('an Admin invites a new colleague and withdraws the invitation', async ({ page }) => {
   await page.goto('demo/#/invitations');
   await page.getByLabel('Email').fill('jon@example.com');

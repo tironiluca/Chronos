@@ -1,13 +1,18 @@
 using System.Security.Claims;
 using MediatR;
 using Chronos.Api.Security;
+using Chronos.Application.Projects.Commands.ActivateProject;
 using Chronos.Application.Projects.Commands.AddGanttTaskDependency;
 using Chronos.Application.Projects.Commands.AssignGanttTaskUser;
+using Chronos.Application.Projects.Commands.CompleteProject;
 using Chronos.Application.Projects.Commands.CreateGanttTask;
 using Chronos.Application.Projects.Commands.CreateProject;
 using Chronos.Application.Projects.Commands.DeleteGanttTask;
+using Chronos.Application.Projects.Commands.DeleteProject;
 using Chronos.Application.Projects.Commands.RemoveGanttTaskDependency;
 using Chronos.Application.Projects.Commands.RenameGanttTask;
+using Chronos.Application.Projects.Commands.RenameProject;
+using Chronos.Application.Projects.Commands.ReopenProject;
 using Chronos.Application.Projects.Commands.RescheduleGanttTask;
 using Chronos.Application.Projects.Commands.UpdateGanttTaskProgress;
 using Chronos.Application.Projects.Queries.GetProjectById;
@@ -49,8 +54,39 @@ public static class ProjectEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
         }).ReturnsOk<ProjectDto>();
 
-        // No extra policy beyond authentication, same as project creation above -- this codebase
-        // doesn't yet restrict project/task management to a specific role.
+        group.MapPatch("/{projectId:guid}/name", async (Guid projectId, RenameProjectBody body, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new RenameProjectCommand(user.GetOrganizationId(), projectId, body.Name, body.Code));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        // Planned -> Active -> Completed, and back to Active. The status informs: tasks can be edited in any.
+        group.MapPost("/{projectId:guid}/activate", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new ActivateProjectCommand(user.GetOrganizationId(), projectId));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        group.MapPost("/{projectId:guid}/complete", async (Guid projectId, CompleteProjectBody body, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new CompleteProjectCommand(user.GetOrganizationId(), projectId, body.EndDate));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        group.MapPost("/{projectId:guid}/reopen", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new ReopenProjectCommand(user.GetOrganizationId(), projectId));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        // The one thing on a project that takes a role: every task goes with it, and nothing brings them back.
+        group.MapDelete("/{projectId:guid}", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new DeleteProjectCommand(user.GetOrganizationId(), projectId));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent().RequireAuthorization("AdminOnly");
+
+        // No extra policy beyond authentication, same as project creation above.
         group.MapPost("/{projectId:guid}/tasks", async (Guid projectId, CreateGanttTaskBody body, ClaimsPrincipal user, ISender sender) =>
         {
             var command = new CreateGanttTaskCommand(
@@ -127,6 +163,8 @@ public static class ProjectEndpoints
     }
 
     public record CreateProjectBody(string Name, string Code, DateOnly StartDate);
+    public record RenameProjectBody(string Name, string Code);
+    public record CompleteProjectBody(DateOnly EndDate);
     public record CreateGanttTaskBody(string Name, DateOnly StartDate, DateOnly EndDate, Guid? ParentTaskId);
     public record AssignGanttTaskUserBody(Guid? UserId);
     public record RenameGanttTaskBody(string Name);

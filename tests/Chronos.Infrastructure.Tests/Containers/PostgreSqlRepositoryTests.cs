@@ -227,4 +227,41 @@ public class PostgreSqlRepositoryTests : IClassFixture<PostgreSqlContainerFixtur
     }
 
     private Task<int> CountAsync(FormattableString sql) => _context.Database.SqlQuery<int>(sql).SingleAsync();
+
+    [Fact]
+    public async Task DeletingAProject_TakesItsTasks_AndUnlinksEveryBoardThatRefersToIt_OnPostgreSql()
+    {
+        var (projects, boards) = (new ProjectRepository(_context), new BoardRepository(_context));
+        var organizationId = Guid.NewGuid();
+        var project = new Project(organizationId, "Line 3 Upgrade", "L3U", new DateOnly(2026, 1, 1));
+        var design = project.AddTask("Design", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
+        var build = project.AddTask("Build", new DateOnly(2026, 1, 12), new DateOnly(2026, 1, 20));
+        project.AddTaskDependency(build.Id, design.Id, DependencyType.FinishToStart);
+        await projects.AddAsync(project);
+        var own = new Board(organizationId, "Line 3 Kanban", project.Id);
+        var byCardOnly = new Board(organizationId, "Operations");
+        var linkedCard = byCardOnly.AddColumn("To Do", 0).AddCard("Order parts", build.Id);
+        foreach (var board in new[] { own, byCardOnly, new Board(organizationId, "Unrelated"), new Board(Guid.NewGuid(), "Elsewhere", project.Id) })
+            await boards.AddAsync(board);
+        await boards.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "GanttTasks" WHERE "ProjectId" = {project.Id}""")).Should().Be(2);
+
+        var reloaded = (await projects.GetByIdAsync(project.Id))!;
+        var taskIds = reloaded.Tasks.Select(t => t.Id).ToList();
+        var linked = await boards.GetByLinkedProjectAsync(organizationId, project.Id, taskIds);
+        linked.Select(b => b.Id).Should().BeEquivalentTo(new[] { own.Id, byCardOnly.Id });
+        (await boards.GetByLinkedProjectAsync(organizationId, project.Id, Array.Empty<Guid>())).Select(b => b.Id).Should().Equal(own.Id);
+        foreach (var board in linked)
+            board.UnlinkProject(project.Id, taskIds);
+        projects.Remove(reloaded);
+        await projects.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        (await projects.GetByIdAsync(project.Id)).Should().BeNull();
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "GanttTasks" WHERE "ProjectId" = {project.Id}""")).Should().Be(0);
+        (await CountAsync($"""SELECT CAST(COUNT(*) AS int) AS "Value" FROM "GanttTaskDependencies" WHERE "GanttTaskId" = {build.Id}""")).Should().Be(0);
+        (await boards.GetByIdAsync(own.Id))!.ProjectId.Should().BeNull();
+        (await boards.GetByIdAsync(byCardOnly.Id))!.Columns.Single().Cards.Should().ContainSingle(c => c.Id == linkedCard.Id && c.GanttTaskId == null);
+    }
 }

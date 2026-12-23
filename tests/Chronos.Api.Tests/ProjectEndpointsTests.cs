@@ -157,4 +157,112 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
+
+    private void UseToken(string token) => _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+    private async Task<Guid> CreateNamedProjectAsync(string name = "Lien 3", string code = "L3U") =>
+        await (await _client.PostAsJsonAsync("/api/projects", new { Name = name, Code = code, StartDate = new DateOnly(2026, 1, 5) }))
+            .Content.ReadFromJsonAsync<Guid>();
+
+    private Task<System.Text.Json.JsonElement> GetProjectAsync(Guid projectId) =>
+        _client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/projects/{projectId}");
+
+    [Fact]
+    public async Task PatchName_ChangesNameAndCode_AndRefusesATakenOrEmptyOne()
+    {
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-renamer@example.com");
+        var projectId = await CreateNamedProjectAsync();
+        await CreateNamedProjectAsync("Warehouse move", "WHM");
+        var url = $"/api/projects/{projectId}/name";
+
+        (await _client.PatchAsJsonAsync(url, new { Name = "Line 3", Code = "ln3" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var taken = await _client.PatchAsJsonAsync(url, new { Name = "Line 3", Code = "whm" });
+        taken.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await taken.Content.ReadFromJsonAsync<string>()).Should().Be("Project code 'WHM' is already registered for this organization.");
+        (await _client.PatchAsJsonAsync(url, new { Name = " ", Code = "LN3" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await _client.PatchAsJsonAsync(url, new { Name = "Line 3" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        var project = await GetProjectAsync(projectId);
+        (project.GetProperty("name").GetString(), project.GetProperty("code").GetString()).Should().Be(("Line 3", "LN3"));
+    }
+
+    [Fact]
+    public async Task Status_CanBeSetToActiveThenCompletedThenReopened()
+    {
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-closer@example.com");
+        var projectId = await CreateNamedProjectAsync();
+        async Task<(string?, string?)> StatusAsync()
+        {
+            var project = await GetProjectAsync(projectId);
+            return (project.GetProperty("status").GetString(), project.GetProperty("endDate").GetString());
+        }
+
+        (await _client.PostAsync($"/api/projects/{projectId}/activate", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await StatusAsync()).Should().Be(("Active", null));
+
+        foreach (var refused in new object[] { new { EndDate = "2026-01-04" }, new { } })
+            (await _client.PostAsJsonAsync($"/api/projects/{projectId}/complete", refused)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await _client.PostAsJsonAsync($"/api/projects/{projectId}/complete", new { EndDate = "2026-03-31" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await StatusAsync()).Should().Be(("Completed", "2026-03-31"));
+
+        (await _client.PostAsync($"/api/projects/{projectId}/reopen", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await StatusAsync()).Should().Be(("Active", null));
+        (await _client.PostAsync($"/api/projects/{projectId}/reopen", null)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DeleteProject_TakesAnAdmin_AndLeavesItsBoardStandingAlone()
+    {
+        var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
+        await AuthenticateAsync(organizationId, "project-employee@example.com");
+        var projectId = await CreateNamedProjectAsync();
+        var taskId = await (await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks",
+            new { Name = "Install PLC", StartDate = new DateOnly(2026, 1, 5), EndDate = new DateOnly(2026, 1, 9) })).Content.ReadFromJsonAsync<Guid>();
+        var boardId = await (await _client.PostAsJsonAsync("/api/boards", new { Name = "Line 3 Kanban", ProjectId = projectId })).Content.ReadFromJsonAsync<Guid>();
+        Task<System.Text.Json.JsonElement> BoardAsync() => _client.GetFromJsonAsync<System.Text.Json.JsonElement>($"/api/boards/{boardId}");
+        var columnId = (await BoardAsync()).GetProperty("columns")[0].GetProperty("id").GetGuid();
+        await _client.PostAsJsonAsync($"/api/boards/{boardId}/columns/{columnId}/cards", new { Title = "Order the PLC", GanttTaskId = taskId });
+
+        (await _client.DeleteAsync($"/api/projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        UseToken(await AuthTestHelper.SeedAndLoginAsApproverAsync(_factory, _client, organizationId, "project-approver@example.com"));
+        (await _client.DeleteAsync($"/api/projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await GetProjectAsync(projectId)).GetProperty("tasks").GetArrayLength().Should().Be(1);
+
+        UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "project-admin@example.com"));
+        (await _client.DeleteAsync($"/api/projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await _client.GetAsync($"/api/projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var board = await BoardAsync();
+        board.GetProperty("projectId").GetString().Should().BeNull();
+        var card = board.GetProperty("columns")[0].GetProperty("cards").EnumerateArray().Should().ContainSingle().Subject;
+        card.GetProperty("ganttTaskId").GetString().Should().BeNull();
+        await CreateNamedProjectAsync(); // its code is free again
+        (await _client.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/projects")).GetArrayLength().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task ChangingAProject_OfAnotherOrganization_ReturnsTheSameNotFound_AlsoForAnAdmin()
+    {
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-owner-2@example.com");
+        var projectId = await CreateNamedProjectAsync();
+        var owner = _client.DefaultRequestHeaders.Authorization;
+        UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "project-intruder@example.com"));
+
+        foreach (var response in new[]
+        {
+            await _client.PatchAsJsonAsync($"/api/projects/{projectId}/name", new { Name = "Mine", Code = "MINE" }),
+            await _client.PostAsync($"/api/projects/{projectId}/activate", null),
+            await _client.PostAsJsonAsync($"/api/projects/{projectId}/complete", new { EndDate = "2026-03-31" }),
+            await _client.PostAsync($"/api/projects/{projectId}/reopen", null),
+            await _client.DeleteAsync($"/api/projects/{projectId}")
+        })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadFromJsonAsync<string>()).Should().Be($"Project '{projectId}' was not found.");
+        }
+
+        _client.DefaultRequestHeaders.Authorization = owner;
+        var project = await GetProjectAsync(projectId);
+        (project.GetProperty("name").GetString(), project.GetProperty("status").GetString()).Should().Be(("Lien 3", "Planned"));
+    }
 }

@@ -36,7 +36,7 @@ public class KanbanCard : Entity
         Title = title;
     }
 
-    // Only via Board.UnlinkTask, when the task is deleted.
+    // Only via Board.UnlinkTask/UnlinkProject, when the task is deleted.
     internal void UnlinkTask() => GanttTaskId = null;
 
     // Only via Board.MoveCard (through KanbanColumn.AttachCard), so the card and the column

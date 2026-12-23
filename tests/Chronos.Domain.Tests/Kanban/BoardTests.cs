@@ -154,4 +154,33 @@ public class BoardTests
         linked.GanttTaskId.Should().BeNull();
         other.GanttTaskId.Should().Be(otherTask);
     }
+
+    [Fact]
+    public void UnlinkProject_MakesTheBoardStandAlone_AndClearsTheLinksToItsTasks()
+    {
+        var (projectId, deletedTask, otherTask) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var board = new Board(Guid.NewGuid(), "Line 3 Kanban", projectId);
+        var column = board.AddColumn("To Do", 0);
+        var linked = column.AddCard("Install PLC", deletedTask);
+        var other = column.AddCard("Survey", otherTask);
+
+        board.UnlinkProject(projectId, new[] { deletedTask });
+
+        board.ProjectId.Should().BeNull();
+        linked.GanttTaskId.Should().BeNull();
+        other.GanttTaskId.Should().Be(otherTask);
+    }
+
+    [Fact]
+    public void UnlinkProject_OnABoardOfAnotherProject_KeepsThatLink()
+    {
+        var (ownProject, deletedTask) = (Guid.NewGuid(), Guid.NewGuid());
+        var board = new Board(Guid.NewGuid(), "Shared", ownProject);
+        var card = board.AddColumn("To Do", 0).AddCard("Install PLC", deletedTask);
+
+        board.UnlinkProject(Guid.NewGuid(), new[] { deletedTask });
+
+        board.ProjectId.Should().Be(ownProject);
+        card.GanttTaskId.Should().BeNull();
+    }
 }

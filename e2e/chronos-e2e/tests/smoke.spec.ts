@@ -119,6 +119,30 @@ test('a new organization can sign up, invite a colleague, plan a project, track 
     await expect(page.getByText('No tasks yet')).toBeVisible();
   });
 
+  await test.step('close a project, which only an Admin can delete', async () => {
+    await page.getByRole('button', { name: 'Edit project' }).click();
+    await page.getByLabel('Project name').fill('Line 3 rebuild');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('L3U — Line 3 rebuild');
+    await page.getByRole('button', { name: 'Start project' }).click();
+    await page.getByRole('button', { name: 'Complete project' }).click();
+    await expect(page.locator('.page-subtitle')).toContainText('Completed');
+    await expect(page.getByRole('button', { name: 'Reopen project' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Delete/ })).toHaveCount(0);
+
+    await admin.goto('/projects');
+    await admin.getByRole('link', { name: /Line 3 rebuild/ }).click();
+    await admin.getByRole('button', { name: 'Edit project' }).click();
+    await admin.getByRole('button', { name: 'Delete Line 3 rebuild' }).click();
+    await expect(admin.getByRole('alert')).toHaveText('Delete this project? Its board stays, on its own.');
+    await admin.getByRole('button', { name: 'Delete Line 3 rebuild' }).click();
+    await expect(admin.getByText('No projects yet')).toBeVisible();
+
+    await page.goto('/boards');
+    await expect(page.locator('.board-title h2')).toHaveText('Sprint 1');
+    await expect(page.locator('.gantt-link')).toHaveCount(0);
+  });
+
   await test.step('an expired token is renewed without anyone noticing, and logging out reaches every tab', async () => {
     await admin.goto('/leave');
     await admin.evaluate(() => {

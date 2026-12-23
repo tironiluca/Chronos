@@ -45,6 +45,8 @@ public class ProjectRepository : IProjectRepository
     // (AddAsync above) -- Added cascades to owned children automatically in that case.
     public void TrackNewTask(GanttTask task) => _context.Entry(task).State = EntityState.Added;
 
+    public void Remove(Project project) => _context.Projects.Remove(project);
+
     public Task SaveChangesAsync(CancellationToken cancellationToken = default) =>
         _context.SaveChangesAsync(cancellationToken);
 }

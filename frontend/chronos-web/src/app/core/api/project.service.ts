@@ -4,10 +4,12 @@ import { apiResource } from './api-resource';
 import {
   AddGanttTaskDependencyPayload,
   AssignGanttTaskUserPayload,
+  CompleteProjectPayload,
   CreateGanttTaskPayload,
   CreateProjectPayload,
   ProjectDto,
   RenameGanttTaskPayload,
+  RenameProjectPayload,
   RescheduleGanttTaskPayload,
   UpdateGanttTaskProgressPayload
 } from './project.model';
@@ -33,6 +35,27 @@ export class ProjectService {
 
   create(payload: CreateProjectPayload) {
     return this.http.post<string>('/api/projects', payload);
+  }
+
+  rename(projectId: string, payload: RenameProjectPayload) {
+    return this.http.patch<void>(`/api/projects/${projectId}/name`, payload);
+  }
+
+  activate(projectId: string) {
+    return this.http.post<void>(`/api/projects/${projectId}/activate`, null);
+  }
+
+  complete(projectId: string, payload: CompleteProjectPayload) {
+    return this.http.post<void>(`/api/projects/${projectId}/complete`, payload);
+  }
+
+  reopen(projectId: string) {
+    return this.http.post<void>(`/api/projects/${projectId}/reopen`, null);
+  }
+
+  // Admins only. Its tasks go with it; its boards stay, and stand alone.
+  delete(projectId: string) {
+    return this.http.delete<void>(`/api/projects/${projectId}`);
   }
 
   createTask(projectId: string, payload: CreateGanttTaskPayload) {

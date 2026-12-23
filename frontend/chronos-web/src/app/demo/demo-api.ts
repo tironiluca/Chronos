@@ -86,6 +86,10 @@ export class DemoApi {
     ['GET', /^\/api\/projects$/, () => ok([...this.state.projects].sort(byName))],
     ['POST', /^\/api\/projects$/, (_caller, _ids, { body }) => this.createProject(body as Body)],
     ['GET', /^\/api\/projects\/([^/]+)$/, (_caller, [id]) => ok(this.project(id))],
+    ['PATCH', /^\/api\/projects\/([^/]+)\/name$/, (_caller, [id], { body }) => this.renameProject(this.project(id), body as Body)],
+    ['POST', /^\/api\/projects\/([^/]+)\/(activate|complete|reopen)$/, (_caller, [id, action], { body }) =>
+      this.setProjectStatus(this.project(id), action, body as Body | null)],
+    ['DELETE', /^\/api\/projects\/([^/]+)$/, (caller, [id]) => (caller.role === 'Admin' ? this.deleteProject(this.project(id)) : forbidden())],
     ['POST', /^\/api\/projects\/([^/]+)\/tasks$/, (_caller, [id], { body }) => this.createTask(this.project(id), body as Body)],
     ['PATCH', /^\/api\/projects\/([^/]+)\/tasks\/([^/]+)\/(name|assignee|schedule|progress)$/, (_caller, [id, taskId, field], { body }) =>
       this.updateTask(this.task(this.project(id), taskId), field, body as Body)],
@@ -269,6 +273,40 @@ export class DemoApi {
     const id = this.newId('project');
     this.state.projects.push({ id, name, code, status: 'Planned', startDate: String(body['startDate']), endDate: null, tasks: [] });
     return created(id);
+  }
+
+  private renameProject(project: ProjectDto, body: Body): DemoResponse {
+    const name = text(body, 'name', 'Name');
+    const code = text(body, 'code', 'Code').toUpperCase();
+    if (this.state.projects.some((other) => other !== project && other.code === code))
+      throw new Rejected(`Project code '${code}' is already registered for this organization.`);
+    Object.assign(project, { name, code });
+    return noContent();
+  }
+
+  private setProjectStatus(project: ProjectDto, action: string, body: Body | null): DemoResponse {
+    const [from, to, rule] = {
+      activate: ['Planned', 'Active', 'Only a Planned project can be activated.'],
+      complete: ['Active', 'Completed', 'Only an Active project can be completed.'],
+      reopen: ['Completed', 'Active', 'Only a Completed project can be reopened.']
+    }[action]!;
+    if (project.status !== from) throw new Rejected(`${rule} Current status: ${project.status}.`);
+    const endDate = action === 'complete' ? String(body?.['endDate'] ?? '') : null;
+    if (endDate !== null && endDate < project.startDate)
+      throw new Rejected(`The project starts on ${project.startDate}, so it cannot end on ${endDate}.`);
+    Object.assign(project, { status: to, endDate });
+    return noContent();
+  }
+
+  private deleteProject(project: ProjectDto): DemoResponse {
+    const taskIds = project.tasks.map((task) => task.id);
+    this.state.projects = this.state.projects.filter((other) => other !== project);
+    for (const board of this.state.boards) {
+      if (board.projectId === project.id) board.projectId = null;
+      for (const card of board.columns.flatMap((column) => column.cards))
+        if (card.ganttTaskId && taskIds.includes(card.ganttTaskId)) card.ganttTaskId = null;
+    }
+    return noContent();
   }
 
   private createTask(project: ProjectDto, body: Body): DemoResponse {
