@@ -10,6 +10,11 @@ public class User : AggregateRoot
     public string PasswordHash { get; private set; } = default!;
     public UserRole Role { get; private set; }
 
+    // Sees leave in every organization, whatever the role in their own. Nothing in the app sets it, on
+    // purpose: registering an organization makes anyone an Admin, so an Admin must not be able to hand
+    // it out. Whoever runs the deployment does, in the database (docs/deployment.md).
+    public bool IsGroupAdmin { get; private set; }
+
     // Nullable: a user isn't required to belong to a department (registration doesn't ask for
     // one yet), but at most one -- see the resource-availability section in docs/ARCHITECTURE.md.
     public Guid? DepartmentId { get; private set; }

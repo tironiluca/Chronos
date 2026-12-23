@@ -133,4 +133,45 @@ public class PostgreSqlRepositoryTests : IClassFixture<PostgreSqlContainerFixtur
         remaining.Should().ContainSingle(s => s.TokenHash == $"current-{userId:N}")
             .Which.ExpiresAtUtc.Should().Be(now + UserSession.Lifetime).And.BeIn(DateTimeKind.Utc);
     }
+
+    // More ids than SQL Server takes parameters (2100).
+    [Fact]
+    public async Task UserRepository_GetByIds_TakesThousandsOfIds_OnPostgreSql()
+    {
+        var repository = new UserRepository(_context);
+        var user = new User(Guid.NewGuid(), $"{Guid.NewGuid():N}@example.com", "Ada", "hash");
+        await repository.AddAsync(user);
+        await repository.SaveChangesAsync();
+
+        var found = await repository.GetByIdsAsync(Enumerable.Range(0, 2500).Select(_ => Guid.NewGuid()).Append(user.Id).ToList());
+
+        found.Should().ContainSingle().Which.Id.Should().Be(user.Id);
+        found[0].IsGroupAdmin.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task LeaveRequestRepository_GetPendingOrApproved_KeepsWhatOverlapsThePeriod_OnPostgreSql()
+    {
+        var repository = new LeaveRequestRepository(_context);
+        var organizationId = Guid.NewGuid();
+        LeaveRequest Leave(DateOnly start, DateOnly end) => new(organizationId, Guid.NewGuid(), LeaveType.Vacation, start, end);
+        var intoIt = Leave(new DateOnly(2031, 4, 20), new DateOnly(2031, 5, 1));
+        var approved = Leave(new DateOnly(2031, 5, 31), new DateOnly(2031, 6, 9));
+        var rejected = Leave(new DateOnly(2031, 5, 5), new DateOnly(2031, 5, 6));
+        var cancelled = Leave(new DateOnly(2031, 5, 5), new DateOnly(2031, 5, 6));
+        approved.Approve(Guid.NewGuid());
+        rejected.Reject(Guid.NewGuid(), "Too many away.");
+        cancelled.Cancel();
+        foreach (var request in new[]
+        {
+            intoIt, approved, rejected, cancelled,
+            Leave(new DateOnly(2031, 4, 1), new DateOnly(2031, 4, 30)), Leave(new DateOnly(2031, 6, 1), new DateOnly(2031, 6, 2))
+        })
+            await repository.AddAsync(request);
+        await repository.SaveChangesAsync();
+
+        var found = await repository.GetPendingOrApprovedAsync(new DateOnly(2031, 5, 1), new DateOnly(2031, 5, 31));
+
+        found.Select(l => l.Id).Should().BeEquivalentTo(new[] { intoIt.Id, approved.Id });
+    }
 }

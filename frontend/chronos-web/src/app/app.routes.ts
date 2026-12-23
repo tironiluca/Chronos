@@ -29,6 +29,12 @@ export const routes: Routes = [
       import('./features/leave/leave-requests-page.component').then((m) => m.LeaveRequestsPageComponent)
   },
   {
+    path: 'group-leave',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/leave/group-leave-page.component').then((m) => m.GroupLeavePageComponent)
+  },
+  {
     path: 'projects',
     canActivate: [authGuard],
     loadComponent: () =>

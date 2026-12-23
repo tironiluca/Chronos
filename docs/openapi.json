@@ -1385,6 +1385,69 @@
         ]
       }
     },
+    "/api/leave-requests/group": {
+      "get": {
+        "tags": [
+          "Leave"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationLeaveDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired token"
+          },
+          "403": {
+            "description": "The caller's role is not allowed (GroupAdmin)"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/leave-requests/{id}/approve": {
       "post": {
         "tags": [
@@ -2471,6 +2534,40 @@
           }
         }
       },
+      "GroupLeaveDto": {
+        "required": [
+          "id",
+          "requesterName",
+          "type",
+          "startDate",
+          "endDate",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
       "InvitationDto": {
         "required": [
           "id",
@@ -2722,6 +2819,7 @@
           "email",
           "displayName",
           "role",
+          "isGroupAdmin",
           "token",
           "expiresAtUtc"
         ],
@@ -2744,6 +2842,9 @@
           "role": {
             "type": "string"
           },
+          "isGroupAdmin": {
+            "type": "boolean"
+          },
           "token": {
             "type": "string"
           },
@@ -2762,6 +2863,29 @@
           "targetColumnId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "OrganizationLeaveDto": {
+        "required": [
+          "organizationId",
+          "organizationName",
+          "leave"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": "string"
+          },
+          "leave": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupLeaveDto"
+            }
           }
         }
       },

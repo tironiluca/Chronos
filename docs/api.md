@@ -68,7 +68,8 @@ caller's org's departments and is open to any authenticated user (not Admin-only
 populate department pickers). `PATCH /api/users/{id}/department` (`AdminOnly`) assigns or
 unassigns (`null`) a user's department, same cross-org scoping as role promotion.
 
-The token carries `NameIdentifier` (user id), `Role`, and a custom `org` claim (organization id).
+The token carries `NameIdentifier` (user id), `Role`, a custom `org` claim (organization id) and, for a
+group Admin, `group_admin` ([Leave](#leave)).
 `Chronos.Api.Security.ClaimsPrincipalExtensions` reads these back out. Every endpoint derives
 `OrganizationId`/requester/approver identity from the token, never from the request body — a
 client cannot act as another user or write into another organization by supplying a different id
@@ -81,7 +82,7 @@ fixed, non-secret dev/test value. Any other environment must supply it out-of-ba
 user-secrets set Jwt:SigningKey <value>` locally, a `Jwt__SigningKey` environment variable or Key
 Vault reference in real deployments); `Program.cs` fails fast at startup if it's missing.
 
-The [roadmap](ROADMAP.md) lists the known gaps, such as cross-org visibility.
+The [roadmap](ROADMAP.md) lists the known gaps.
 
 Frontend: `AuthService` holds the token and the person as a signal (persisted to `localStorage`),
 `authInterceptor` attaches the token to every request that needs one, `authGuard` protects routes.
@@ -170,14 +171,22 @@ server fills in organization/requester from the token) → `POST /api/leave-requ
 (requester or Admin). All three only reach requests in the caller's own organization; any other id
 is "not found". `GET /api/leave-requests` lists the whole organization for an Approver/Admin and
 only their own requests for everyone else, latest first: pending, sick and rejected leave isn't
-colleagues' business, and approved leave is shared through `/availability`. Domain
-invariants (only a Pending request can be approved/rejected/cancelled) are enforced on
+colleagues' business, and approved leave is shared through `/availability`.
+
+`GET /api/leave-requests/group?from=&to=` (`GroupAdmin`) is the one query across organizations. It
+returns each of them by name with its pending and approved leave that overlaps the period, to read only.
+The policy looks for the `group_admin` claim, which a token has when its user's `IsGroupAdmin` is set.
+No endpoint sets it ([why](deployment.md#group-admins)); `isGroupAdmin` in the login's answer tells the
+web app to show the page.
+
+Domain invariants (only a Pending request can be approved/rejected/cancelled) are enforced on
 `LeaveRequest` itself and surfaced as `400` rather than a `500` — see
 `ApproveLeaveRequestCommandHandler` for the try/catch-and-translate pattern reused by Reject/Cancel.
 
 Frontend: `LeaveRequestFormComponent` + `LeaveRequestListComponent` (on Pending items,
 approve/reject for Approvers/Admins and cancel for the requester or an Admin), composed by `LeaveRequestsPageComponent`, routed at `/leave` behind `authGuard`.
 Neither component takes an identity input — both rely on the JWT via `authInterceptor`.
+`GroupLeavePageComponent`, at `/group-leave`, shows one month and has no actions.
 
 ## Resource availability
 

@@ -1,11 +1,11 @@
 import { BoardDetailDto, KanbanCardDto, KanbanColumnDto } from '../core/api/board.model';
 import { CreatedInvitationDto, InvitationDto } from '../core/api/invitation.model';
-import { LeaveRequestDto } from '../core/api/leave.model';
+import { GroupLeaveDto, LeaveRequestDto, OrganizationLeaveDto } from '../core/api/leave.model';
 import { GanttTaskDto, ProjectDto } from '../core/api/project.model';
 import { ResourceAvailabilityDto } from '../core/api/resource-availability.model';
 import { LoginResult } from '../core/auth/auth.model';
 import { OrganizationRegistrationDto } from '../core/organizations/organization.model';
-import { DEMO_ORGANIZATION_ID, DemoState, DemoUser } from './demo-data';
+import { DEMO_ORGANIZATION_ID, DEMO_ORGANIZATION_NAME, DemoState, DemoUser } from './demo-data';
 
 export interface DemoRequest {
   method: string;
@@ -21,7 +21,7 @@ export interface DemoResponse {
 }
 
 export const NOT_IN_DEMO =
-  'Not available in the demo, which has one invented organization. Pick a person in the demo box to sign in as them.';
+  'Not available in the demo, where everyone works for the same invented company. Pick a person in the demo box to sign in as them.';
 
 const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
 // The demo's token never has to be renewed.
@@ -142,6 +142,7 @@ export class DemoApi {
           .filter((request) => this.canReview(caller) || request.requesterId === caller.id)
           .sort((a, b) => b.startDate.localeCompare(a.startDate) || a.id.localeCompare(b.id))
       )],
+    ['GET', /^\/api\/leave-requests\/group$/, (caller, _ids, { params }) => (caller.isGroupAdmin ? this.groupLeave(params) : forbidden())],
     ['POST', /^\/api\/leave-requests$/, (caller, _ids, { body }) => this.createLeaveRequest(caller, body as unknown as LeaveRequestDto)],
     ['POST', /^\/api\/leave-requests\/([^/]+)\/(approve|reject|cancel)$/, (caller, [id, action], { body }) =>
       this.reviewLeaveRequest(caller, id, action, body as Body)],
@@ -189,6 +190,7 @@ export class DemoApi {
       email: user.email,
       displayName: user.displayName,
       role: user.role,
+      isGroupAdmin: user.isGroupAdmin,
       token: TOKEN_PREFIX + user.id,
       expiresAtUtc: new Date(Date.now() + SESSION_MS).toISOString()
     };
@@ -317,6 +319,29 @@ export class DemoApi {
     if (action !== 'cancel') request.approverId = caller.id;
     request.status = outcome;
     return noContent();
+  }
+
+  private groupLeave(params: URLSearchParams): DemoResponse {
+    const [from, to] = [params.get('from') ?? '', params.get('to') ?? ''];
+    const own: GroupLeaveDto[] = this.state.leaveRequests
+      .filter((request) => request.status === 'Pending' || request.status === 'Approved')
+      .map(({ id, requesterId, type, startDate, endDate, status }) => ({
+        id,
+        requesterName: this.state.users.find((user) => user.id === requesterId)!.displayName,
+        type,
+        startDate,
+        endDate,
+        status
+      }));
+    const companies = [{ organizationId: DEMO_ORGANIZATION_ID, organizationName: DEMO_ORGANIZATION_NAME, leave: own }, ...this.state.otherCompanies];
+    return ok(
+      companies.map((company): OrganizationLeaveDto => ({
+        ...company,
+        leave: company.leave
+          .filter((entry) => overlaps(entry, from, to))
+          .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.requesterName.localeCompare(b.requesterName))
+      }))
+    );
   }
 
   private availability(params: URLSearchParams): DemoResponse {

@@ -1,7 +1,7 @@
 import { DemoApi } from './demo-api';
 import { CreatedInvitationDto, InvitationDto } from '../core/api/invitation.model';
 import { DemoState, createDemoState } from './demo-data';
-import { LeaveRequestDto } from '../core/api/leave.model';
+import { LeaveRequestDto, OrganizationLeaveDto } from '../core/api/leave.model';
 import { ProjectDto } from '../core/api/project.model';
 import { BoardDetailDto } from '../core/api/board.model';
 import { ResourceAvailabilityDto } from '../core/api/resource-availability.model';
@@ -46,6 +46,17 @@ describe('demo', () => {
     expect(api.handle({ method: 'POST', path: '/api/auth/login', params: new URLSearchParams(), body: { email: 'x@example.com' }, token: null }).status).toBe(401);
     expect(api.handle({ method: 'POST', path: '/api/auth/login', params: new URLSearchParams(), body: { email: 'Ben@example.com' }, token: null }).body)
       .toMatchObject({ userId: 'ben', role: 'Approver', token: 'demo-ben' });
+  });
+
+  it("shows a group Admin every company's leave for a month, and nobody else", () => {
+    const december = '/api/leave-requests/group?from=2026-12-01&to=2026-12-31';
+    const { body } = call<OrganizationLeaveDto[]>('ada', 'GET', december);
+
+    expect(body.map((company) => company.organizationName)).toEqual(['Alder Machines', 'Birch Logistics', 'Cedar Services']);
+    expect(body.every((company) => company.leave.length > 0)).toBe(true);
+    expect(body.flatMap((company) => company.leave).every((leave) => ['Pending', 'Approved'].includes(leave.status))).toBe(true);
+    expect(body.flatMap((company) => company.leave).every((leave) => leave.startDate <= '2026-12-31' && leave.endDate >= '2026-12-01')).toBe(true);
+    expect(call('ben', 'GET', december).status).toBe(403);
   });
 
   it('shows and reviews leave by role, like the API', () => {

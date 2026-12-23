@@ -13,11 +13,13 @@ interface NavItem {
   // Shown in the mobile bottom tab bar; everything else lives under "More".
   tab: boolean;
   adminOnly?: true;
+  groupAdminOnly?: true;
 }
 
 const NAV: NavItem[] = [
   { path: '/leave', label: 'Leave', icon: 'leave', group: 'Workspace', tab: true },
   { path: '/availability', label: 'Availability', icon: 'availability', group: 'Workspace', tab: true },
+  { path: '/group-leave', label: 'Group leave', icon: 'group', group: 'Workspace', tab: false, groupAdminOnly: true },
   { path: '/projects', label: 'Projects', icon: 'projects', group: 'Planning', tab: true },
   { path: '/boards', label: 'Boards', icon: 'boards', group: 'Planning', tab: true },
   { path: '/project-load', label: 'Project load', icon: 'load', group: 'Planning', tab: false },
@@ -142,7 +144,12 @@ export class AppComponent {
 
   protected readonly groups = ['Workspace', 'Planning', 'Organization'] as const;
   protected readonly tabItems = NAV.filter((item) => item.tab);
-  private readonly items = computed(() => NAV.filter((item) => !item.adminOnly || this.authService.role() === 'Admin'));
+  private readonly items = computed(() =>
+    NAV.filter(
+      (item) =>
+        (!item.adminOnly || this.authService.role() === 'Admin') && (!item.groupAdminOnly || this.authService.isGroupAdmin())
+    )
+  );
   protected readonly moreItems = computed(() => this.items().filter((item) => !item.tab));
   protected readonly moreOpen = signal(false);
 

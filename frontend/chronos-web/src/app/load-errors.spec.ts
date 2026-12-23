@@ -4,6 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { LeaveRequestListComponent } from './features/leave/leave-request-list.component';
+import { GroupLeavePageComponent } from './features/leave/group-leave-page.component';
 import { ProjectsPageComponent } from './features/projects/projects-page.component';
 import { ProjectLoadPageComponent } from './features/projects/project-load-page.component';
 import { ProjectPickerComponent } from './features/projects/project-picker.component';
@@ -38,6 +39,7 @@ describe('failed loads (real httpResource)', () => {
 
   it.each<[string, Type<unknown>, Record<string, unknown>, string]>([
     ['leave list', LeaveRequestListComponent, {}, 'Could not load leave requests.'],
+    ['group leave page', GroupLeavePageComponent, {}, "Could not load the group's leave."],
     ['projects page', ProjectsPageComponent, {}, 'Could not load projects.'],
     ['project load page', ProjectLoadPageComponent, {}, 'Could not load projects.'],
     ['project picker', ProjectPickerComponent, {}, 'Could not load projects.'],
@@ -51,7 +53,7 @@ describe('failed loads (real httpResource)', () => {
     const fixture = await failEverything(component, inputs);
 
     expect(fixture.nativeElement.textContent).toContain(message);
-    expect(fixture.nativeElement.textContent).not.toMatch(/No \w+( \w+)? yet|No open/); // a failure isn't an empty list
+    expect(fixture.nativeElement.textContent).not.toMatch(/No \w+( \w+)? yet|No open|Nobody is/); // a failure isn't an empty list
   });
 
   it('register organization still shows its form: the server decides whether it is open', async () => {
