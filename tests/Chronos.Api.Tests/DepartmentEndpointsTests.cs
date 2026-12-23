@@ -37,7 +37,7 @@ public class DepartmentEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     public async Task PostDepartment_AsPlainEmployee_ReturnsForbidden()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "employee-dept-1@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "employee-dept-1@example.com"));
 
         var response = await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
 

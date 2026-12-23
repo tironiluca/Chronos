@@ -56,6 +56,12 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'invitations',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/invitations/invitations-page.component').then((m) => m.InvitationsPageComponent)
+  },
+  {
     path: 'boards',
     canActivate: [authGuard],
     loadComponent: () =>

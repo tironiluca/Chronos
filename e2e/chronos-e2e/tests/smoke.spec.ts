@@ -2,31 +2,47 @@ import { test, expect } from '@playwright/test';
 
 // One pass through the app as a new team would make it, against the real API and database.
 // Everything it needs it creates, under a code unique to the run, so it works on any database and
-// can be repeated. It can't cover approving leave: self-registration only creates Employees.
-test('a new organization can sign up, plan a project, track it on a board and request leave', async ({ page }) => {
+// can be repeated.
+test('a new organization can sign up, invite a colleague, plan a project, track it on a board and handle leave', async ({ page: admin, browser, baseURL }) => {
   const run = Date.now().toString(36).toUpperCase();
-  const email = `ada-${run}@example.com`.toLowerCase();
+  const email = `bea-${run}@example.com`.toLowerCase();
   const password = 'correct-horse-battery';
 
-  await test.step('register the organization and a user, then log in', async () => {
-    await page.goto('/register-organization');
-    await page.getByLabel('Organization name').fill(`Smoke ${run}`);
-    await page.getByLabel('Organization code').fill(run);
-    await page.getByRole('button', { name: 'Create organization' }).click();
-    const organizationId = await page.locator('.success strong').innerText();
+  let link = '';
 
-    await page.goto('/register');
-    await page.getByLabel('Organization ID').fill(organizationId);
-    await page.getByLabel('Display name').fill('Ada');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(password);
-    await page.getByRole('button', { name: 'Register' }).click();
+  await test.step('register an organization: its first Admin is in, and can invite', async () => {
+    await admin.goto('/register-organization');
+    await admin.getByLabel('Organization name').fill(`Smoke ${run}`);
+    await admin.getByLabel('Organization code').fill(run);
+    await admin.getByLabel('Your name').fill('Ada');
+    await admin.getByLabel('Email').fill(`ada-${run}@example.com`);
+    await admin.getByLabel('Password').fill(password);
+    await admin.getByRole('button', { name: 'Create organization' }).click();
+    await admin.waitForURL('**/invitations');
 
-    await page.waitForURL('**/login');
-    await page.getByLabel('Email').fill(email);
+    await admin.getByLabel('Email').fill(email);
+    await admin.getByRole('button', { name: 'Create link' }).click();
+    link = await admin.getByLabel(`Link for ${email}`).inputValue();
+    await expect(admin.locator('.item-row')).toContainText(email);
+  });
+
+  // The colleague, on their own computer.
+  const page = await (await browser.newContext({ baseURL })).newPage();
+
+  await test.step('join through the link, which then stops working', async () => {
+    await page.goto(link);
+    await expect(page.getByRole('heading', { name: `Join Smoke ${run}` })).toBeVisible();
+    await expect(page.getByLabel('Email')).toHaveValue(email);
+    await page.getByLabel('Your name').fill('Bea');
     await page.getByLabel('Password').fill(password);
-    await page.getByRole('button', { name: 'Log in' }).click();
+    await page.getByRole('button', { name: 'Join' }).click();
     await page.waitForURL('**/leave');
+    await expect(page.getByRole('link', { name: 'Invitations' })).toHaveCount(0);
+
+    await admin.reload();
+    await expect(admin.getByText('No open invitations')).toBeVisible();
+    await admin.goto(link);
+    await expect(admin.getByRole('alert')).toContainText('no longer valid');
   });
 
   await test.step('request leave: pending, and only cancellable', async () => {
@@ -38,6 +54,14 @@ test('a new organization can sign up, plan a project, track it on a board and re
     await expect(request).toContainText('5 days');
     await expect(request).toContainText('Pending');
     await expect(request.getByRole('button')).toHaveText(['Cancel']);
+  });
+
+  await test.step('the Admin approves it', async () => {
+    await admin.goto('/leave');
+    await admin.getByRole('button', { name: 'Approve' }).click();
+    await expect(admin.locator('.leave-row')).toContainText('Approved');
+    await page.reload();
+    await expect(page.locator('.leave-row')).toContainText('Approved');
   });
 
   await test.step('create a project and see its task on the Gantt chart', async () => {

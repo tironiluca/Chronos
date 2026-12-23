@@ -10,6 +10,7 @@ namespace Chronos.Api.Tests;
 
 public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
 {
+    private readonly WebApplicationFactory<Program> _factory;
     private readonly HttpClient _client;
 
     public ProjectEndpointsTests(WebApplicationFactory<Program> factory)
@@ -17,12 +18,13 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
         // Development environment wires the Sqlite connection string, overridden to a fresh temp
         // file per factory (see IsolatedTestFactory) so this test needs neither SQL Server nor
         // Docker, and doesn't collide with the other Api.Tests classes on disk.
-        _client = factory.WithIsolatedSqlite().CreateClient();
+        _factory = factory.WithIsolatedSqlite();
+        _client = _factory.CreateClient();
     }
 
     private async Task AuthenticateAsync(Guid organizationId, string email = "project-owner@example.com")
     {
-        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, email);
+        var token = await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, email);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
     }
 

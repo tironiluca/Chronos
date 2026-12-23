@@ -5,7 +5,7 @@ import { AuthService } from './auth.service';
 
 // Called before there is a session. Never sending them a token keeps a stale one out of the request,
 // and their 401 means a wrong password, not an ended session.
-const ANONYMOUS_URLS = ['/api/auth/login', '/api/auth/register'];
+const ANONYMOUS_URLS = ['/api/auth/login', '/api/auth/invitation', '/api/auth/register'];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (ANONYMOUS_URLS.includes(req.url)) {

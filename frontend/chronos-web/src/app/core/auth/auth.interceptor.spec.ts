@@ -55,7 +55,7 @@ describe('authInterceptor', () => {
     req.flush(null);
   });
 
-  it.each(['/api/auth/login', '/api/auth/register'])('sends %s without the token', (url) => {
+  it.each(['/api/auth/login', '/api/auth/invitation', '/api/auth/register'])('sends %s without the token', (url) => {
     http.post(url, {}).subscribe();
 
     const req = httpMock.expectOne(url);

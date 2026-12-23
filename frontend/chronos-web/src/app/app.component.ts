@@ -12,6 +12,7 @@ interface NavItem {
   group: 'Workspace' | 'Planning' | 'Organization';
   // Shown in the mobile bottom tab bar; everything else lives under "More".
   tab: boolean;
+  adminOnly?: true;
 }
 
 const NAV: NavItem[] = [
@@ -20,7 +21,8 @@ const NAV: NavItem[] = [
   { path: '/projects', label: 'Projects', icon: 'projects', group: 'Planning', tab: true },
   { path: '/boards', label: 'Boards', icon: 'boards', group: 'Planning', tab: true },
   { path: '/project-load', label: 'Project load', icon: 'load', group: 'Planning', tab: false },
-  { path: '/departments', label: 'Departments', icon: 'departments', group: 'Organization', tab: false }
+  { path: '/departments', label: 'Departments', icon: 'departments', group: 'Organization', tab: false },
+  { path: '/invitations', label: 'Invitations', icon: 'invite', group: 'Organization', tab: false, adminOnly: true }
 ];
 
 // App shell. Desktop (>= 1024px): fixed sidebar. Phones/tablets: compact top bar + bottom tab bar
@@ -109,7 +111,7 @@ const NAV: NavItem[] = [
               </span>
             </div>
             <div class="sheet-links">
-              @for (item of moreItems; track item.path) {
+              @for (item of moreItems(); track item.path) {
                 <a class="sheet-link" [routerLink]="item.path" routerLinkActive="active" (click)="moreOpen.set(false)">
                   <span class="icon-tile"><chronos-icon [name]="item.icon" [size]="18" /></span>
                   <span>{{ item.label }}</span>
@@ -140,7 +142,8 @@ export class AppComponent {
 
   protected readonly groups = ['Workspace', 'Planning', 'Organization'] as const;
   protected readonly tabItems = NAV.filter((item) => item.tab);
-  protected readonly moreItems = NAV.filter((item) => !item.tab);
+  private readonly items = computed(() => NAV.filter((item) => !item.adminOnly || this.authService.role() === 'Admin'));
+  protected readonly moreItems = computed(() => this.items().filter((item) => !item.tab));
   protected readonly moreOpen = signal(false);
 
   private readonly url = toSignal(
@@ -157,7 +160,7 @@ export class AppComponent {
     return NAV.find((item) => url.startsWith(item.path))?.label ?? '';
   });
 
-  protected readonly moreActive = computed(() => this.moreItems.some((item) => this.url().startsWith(item.path)));
+  protected readonly moreActive = computed(() => this.moreItems().some((item) => this.url().startsWith(item.path)));
 
   protected readonly initials = computed(() =>
     (this.authService.displayName() ?? '')
@@ -169,7 +172,7 @@ export class AppComponent {
   );
 
   itemsIn(group: NavItem['group']): NavItem[] {
-    return NAV.filter((item) => item.group === group);
+    return this.items().filter((item) => item.group === group);
   }
 
   logout(): void {

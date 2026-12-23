@@ -52,7 +52,7 @@ Rotating secrets:
 
 `GET /api/health` (no auth) returns `{"status":"ok","database":"ok"}` once both secrets are
 right. New deployment URLs sit behind Vercel Authentication (the project default) until a
-custom domain or a protection change makes them public. Before that, read the open-registration
+custom domain or a protection change makes them public. Before that, read the registration
 item under [Known issues](ROADMAP.md#known-issues).
 
 Every branch push creates a preview; production follows `main`.
@@ -63,8 +63,9 @@ A Supabase project on the free plan pauses when nobody uses it. The API then has
 ## A database table added later
 
 Supabase serves `public` through PostgREST, so a table without row-level security can be read with
-the project's anon key. After an EF migration that adds a table, run
-`ALTER TABLE ... ENABLE ROW LEVEL SECURITY` on it and check that `chronos_api` owns it. Supabase's
+the project's anon key. A PostgreSQL migration that adds a table therefore also runs
+`ALTER TABLE ... ENABLE ROW LEVEL SECURITY` on it, as `AddInvitations` does. The API applies it at
+startup as `chronos_api`, which makes that role the owner, so it isn't held back. Supabase's
 advisor reports a miss as `rls_disabled_in_public`.
 
 ## Elsewhere

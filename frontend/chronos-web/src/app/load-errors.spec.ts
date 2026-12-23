@@ -12,6 +12,7 @@ import { KanbanBoardsPageComponent } from './features/kanban/kanban-boards-page.
 import { KanbanBoardComponent } from './features/kanban/kanban-board.component';
 import { AvailabilityCalendarPageComponent } from './features/availability/availability-calendar-page.component';
 import { DepartmentManagementPageComponent } from './features/departments/department-management-page.component';
+import { InvitationsPageComponent } from './features/invitations/invitations-page.component';
 
 // Deliberately not faked at the service level like the page specs: the fakes' plain signals never
 // throw, whereas the real httpResource's value() does once the request has failed.
@@ -43,11 +44,12 @@ describe('failed loads (real httpResource)', () => {
     ['boards page', KanbanBoardsPageComponent, {}, 'Could not load boards.'],
     ['board', KanbanBoardComponent, { boardId: 'b1' }, 'Could not load board.'],
     ['availability page', AvailabilityCalendarPageComponent, {}, 'Could not load availability.'],
-    ['departments page', DepartmentManagementPageComponent, {}, 'Could not load departments.']
+    ['departments page', DepartmentManagementPageComponent, {}, 'Could not load departments.'],
+    ['invitations page', InvitationsPageComponent, {}, 'Could not load invitations.']
   ])('%s shows its error message', async (_name, component, inputs, message) => {
     const fixture = await failEverything(component, inputs);
 
     expect(fixture.nativeElement.textContent).toContain(message);
-    expect(fixture.nativeElement.textContent).not.toMatch(/No \w+( \w+)? yet/); // a failure isn't an empty list
+    expect(fixture.nativeElement.textContent).not.toMatch(/No \w+( \w+)? yet|No open/); // a failure isn't an empty list
   });
 });

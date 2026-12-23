@@ -21,7 +21,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
 
     private async Task<Guid> AuthenticateAndCreateProjectAsync(Guid organizationId, string email)
     {
-        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, email);
+        var token = await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, email);
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await _client.PostAsJsonAsync("/api/projects", new
@@ -54,7 +54,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
         var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-owner-2@example.com");
 
         // Switch to a different org's user.
-        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "task-intruder@example.com");
+        var token = await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "task-intruder@example.com");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await _client.PostAsJsonAsync($"/api/projects/{projectId}/tasks", new
@@ -98,14 +98,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
         });
         var taskId = await taskResponse.Content.ReadFromJsonAsync<Guid>();
 
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = "task-assignee-1@example.com",
-            DisplayName = "Task Assignee",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var assigneeUserId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
+        var assigneeUserId = await AuthTestHelper.SeedUserAsync(_factory, organizationId, "task-assignee-1@example.com", "Task Assignee");
 
         var response = await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/assignee", new { UserId = assigneeUserId });
 
@@ -125,16 +118,9 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
         });
         var taskId = await taskResponse.Content.ReadFromJsonAsync<Guid>();
 
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = await AuthTestHelper.CreateOrganizationAsync(_client),
-            Email = "task-outsider@example.com",
-            DisplayName = "Task Outsider",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var outsiderUserId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
+        var outsiderUserId = await AuthTestHelper.SeedUserAsync(_factory, await AuthTestHelper.CreateOrganizationAsync(_client), "task-outsider@example.com", "Task Outsider");
 
-        var ownerToken = await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "task-owner-5b@example.com");
+        var ownerToken = await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "task-owner-5b@example.com");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
 
         var response = await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/assignee", new { UserId = outsiderUserId });
@@ -204,7 +190,7 @@ public class ProjectTaskEndpointsTests : IClassFixture<WebApplicationFactory<Pro
     {
         var projectId = await AuthenticateAndCreateProjectAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-4@example.com");
         var taskId = await CreateTaskAsync(projectId, "Install PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 10));
-        var token = await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-intruder@example.com");
+        var token = await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "task-editor-intruder@example.com");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var response = await _client.PatchAsJsonAsync($"/api/projects/{projectId}/tasks/{taskId}/schedule", new

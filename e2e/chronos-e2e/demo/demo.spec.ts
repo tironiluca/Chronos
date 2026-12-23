@@ -41,6 +41,7 @@ const pages: [route: string, content: string][] = [
   ['boards', 'Panel 2 wiring'],
   ['project-load', 'Warehouse move'],
   ['departments', 'Automation'],
+  ['invitations', 'iris@example.com'],
   ['change-password', 'New password again']
 ];
 
@@ -79,4 +80,14 @@ test('a change shows on other pages and is gone after a reload', async ({ page }
   await page.reload();
   await expect(page.locator('main').getByText('Warehouse move')).toBeVisible();
   await expect(page.locator('main').getByText('PNT')).toHaveCount(0);
+});
+
+test('an Admin invites a new colleague and withdraws the invitation', async ({ page }) => {
+  await page.goto('demo/#/invitations');
+  await page.getByLabel('Email').fill('jon@example.com');
+  await page.getByRole('button', { name: 'Create link' }).click();
+  await expect(page.getByLabel('Link for jon@example.com')).toHaveValue(/\/Chronos\/demo\/#\/register#/);
+  await expect(page.locator('.item-row')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Withdraw jon@example.com' }).click();
+  await expect(page.locator('.item-row')).toHaveCount(1);
 });

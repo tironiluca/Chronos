@@ -3,9 +3,14 @@ export interface LoginPayload {
   password: string;
 }
 
-export interface RegisterPayload {
-  organizationId: string;
+// What an invitation link is for, shown before joining.
+export interface InvitationPreview {
+  organizationName: string;
   email: string;
+}
+
+export interface RegisterPayload {
+  invitationToken: string;
   displayName: string;
   password: string;
 }

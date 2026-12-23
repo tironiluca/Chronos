@@ -25,20 +25,8 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
 
     private async Task<(Guid UserId, string Token)> RegisterAsync(Guid organizationId, string email)
     {
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = email,
-            DisplayName = "Availability Test User",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var userId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
-
-        var loginResponse = await _client.PostAsJsonAsync("/api/auth/login", new { Email = email, Password = AuthTestHelper.DefaultPassword });
-        var json = await loginResponse.Content.ReadAsStringAsync();
-        using var doc = JsonDocument.Parse(json);
-
-        return (userId, doc.RootElement.GetProperty("token").GetString()!);
+        var userId = await AuthTestHelper.SeedUserAsync(_factory, organizationId, email, "Availability Test User");
+        return (userId, await AuthTestHelper.LoginAsync(_client, email));
     }
 
     private static string AvailabilityUrl(DateOnly from, DateOnly to, Guid? departmentId = null, Guid? projectId = null)
@@ -153,7 +141,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
         var otherOrgDepartmentResponse = await _client.PostAsJsonAsync("/api/departments", new { Name = "Other Org Dept", Code = "OOD" });
         var otherOrgDepartmentId = await otherOrgDepartmentResponse.Content.ReadFromJsonAsync<Guid>();
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-4@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-4@example.com"));
 
         var response = await _client.GetAsync(
             AvailabilityUrl(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), departmentId: otherOrgDepartmentId));
@@ -164,7 +152,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_WithProjectInAnotherOrganization_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-5@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-5@example.com"));
         var otherOrgProjectResponse = await _client.PostAsJsonAsync("/api/projects", new
         {
             Name = "Other Org Project",
@@ -173,7 +161,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
         });
         var otherOrgProjectId = await otherOrgProjectResponse.Content.ReadFromJsonAsync<Guid>();
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-6@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-6@example.com"));
 
         var response = await _client.GetAsync(
             AvailabilityUrl(new DateOnly(2026, 1, 1), new DateOnly(2026, 12, 31), projectId: otherOrgProjectId));
@@ -184,7 +172,7 @@ public class ResourceAvailabilityEndpointsTests : IClassFixture<WebApplicationFa
     [Fact]
     public async Task GetAvailability_WithEndDateBeforeStartDate_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-7@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "avail-employee-7@example.com"));
 
         var response = await _client.GetAsync(AvailabilityUrl(new DateOnly(2026, 3, 31), new DateOnly(2026, 3, 1)));
 

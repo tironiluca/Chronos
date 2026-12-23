@@ -32,9 +32,9 @@ against a real SQL Server / PostgreSQL container via Testcontainers, to prove th
 abstraction actually holds on those engines and not only on Sqlite.
 
 The API listens on `http://localhost:5080` with its data in `chronos.db` (SQLite), and the dev server
-on `http://localhost:4200` forwards `/api` to it. To start: register an organization, copy its id from
-the confirmation, then create an account in it. New accounts are Employees; the first Admin of an
-organization is made in the database (`Role` in the `Users` table), since only an Admin can promote.
+on `http://localhost:4200` forwards `/api` to it. To start: register an
+organization, which signs you in as its Admin. On *Invitations*, create a link for each further account
+you want and open it in another browser profile or a private window.
 
 To look at the app without a server, run the demo build: `npx ng serve --configuration demo`
 ([demo.md](demo.md)).

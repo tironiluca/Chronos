@@ -23,7 +23,7 @@ which is empty in every other build, for `demo.on.ts`. That one:
 - puts routes after a `#`, because GitHub Pages only knows `index.html`.
 
 `demo-api.ts` repeats the server's rules and messages: roles, leave states, circular dependencies,
-unique codes, departments with their descendants. When a handler changes one, change it there too. The
+unique codes, departments with their descendants, who may invite. When a handler changes one, change it there too. The
 data is typed with the app's own API models, so a changed DTO fails the demo build, and its dates are
 counted from the current week.
 

@@ -4,6 +4,7 @@ using Chronos.Api.Security;
 using Chronos.Application.Users.Commands.ChangePassword;
 using Chronos.Application.Users.Commands.Login;
 using Chronos.Application.Users.Commands.RegisterUser;
+using Chronos.Application.Users.Queries.GetInvitationByToken;
 using Chronos.Application.Users;
 
 namespace Chronos.Api.Endpoints;
@@ -14,21 +15,17 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth").WithTags("Auth");
 
-        // Open registration, keyed only by an existing OrganizationId. Fine for this scaffold;
-        // a real deployment should gate this behind an invite/admin flow rather than letting
-        // anyone self-register into any organization by guessing its id.
-        //
-        // OrganizationId is bound as a string here, not Guid, because a malformed value in a
-        // Guid-typed parameter fails at JSON deserialization -- before FluentValidation's
-        // pipeline behavior ever runs on the command -- and surfaces as an unhandled
-        // BadHttpRequestException instead of a clean validation error.
+        // Both anonymous: the invitation's token stands in for a login. It travels in the body, where
+        // it stays out of access logs, also for the lookup.
+        group.MapPost("/invitation", async (InvitationLookupBody body, ISender sender) =>
+        {
+            var result = await sender.Send(new GetInvitationByTokenQuery(body.Token));
+            return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
+        }).ReturnsOk<InvitationPreviewDto>();
+
         group.MapPost("/register", async (RegisterUserBody body, ISender sender) =>
         {
-            if (!Guid.TryParse(body.OrganizationId, out var organizationId))
-                return Results.BadRequest("Organization ID must be a valid GUID.");
-
-            var command = new RegisterUserCommand(organizationId, body.Email, body.DisplayName, body.Password);
-            var result = await sender.Send(command);
+            var result = await sender.Send(new RegisterUserCommand(body.InvitationToken, body.DisplayName, body.Password));
             return result.IsSuccess
                 ? Results.Created($"/api/users/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
@@ -48,6 +45,7 @@ public static class AuthEndpoints
         }).ReturnsNoContent().RequireAuthorization();
     }
 
-    public record RegisterUserBody(string OrganizationId, string Email, string DisplayName, string Password);
+    public record InvitationLookupBody(string Token);
+    public record RegisterUserBody(string InvitationToken, string DisplayName, string Password);
     public record ChangePasswordBody(string CurrentPassword, string NewPassword);
 }

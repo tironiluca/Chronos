@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs';
-import { ChangePasswordPayload, LoginPayload, LoginResult, RegisterPayload, UserRole } from './auth.model';
+import { ChangePasswordPayload, InvitationPreview, LoginPayload, LoginResult, RegisterPayload, UserRole } from './auth.model';
 
 const STORAGE_KEY = 'chronos.session';
 
@@ -31,6 +31,18 @@ export class AuthService {
     return this.http
       .post<LoginResult>('/api/auth/login', payload)
       .pipe(tap((result) => this.setSession(result)));
+  }
+
+  // Straight in after creating an account. If that fails the account still exists, so on to the login page.
+  enter(account: LoginPayload, path: string): void {
+    this.login(account).subscribe({
+      next: () => this.router.navigateByUrl(path),
+      error: () => this.router.navigateByUrl('/login')
+    });
+  }
+
+  lookUpInvitation(token: string) {
+    return this.http.post<InvitationPreview>('/api/auth/invitation', { token });
   }
 
   register(payload: RegisterPayload) {
