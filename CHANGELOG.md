@@ -31,6 +31,9 @@ the same pull request as the change.
 ### Changed
 - Whoever registers an organization becomes its first Admin, which used to take a change in the
   database.
+- Vercel deploys only `main` and branches named `preview/…`, so that previews no longer use up the plan's
+  daily deployments and hold back production
+  ([deployment.md](docs/deployment.md#vercel-and-supabase)).
 
 ### Security
 - Joining an organization takes an invitation from one of its Admins. Before, anyone who knew its id

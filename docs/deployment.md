@@ -61,7 +61,10 @@ right. New deployment URLs sit behind Vercel Authentication (the project default
 custom domain or a protection change makes them public. Before that, close registration (above) and
 read the [known issues](ROADMAP.md#known-issues).
 
-Every branch push creates a preview; production follows `main`.
+Production follows `main`. Only branches named `preview/…` get a preview (`git.deploymentEnabled` in
+`vercel.json`), because every preview counts towards the plan's daily number of deployments, and a
+production deploy is refused once that is used up. If your production branch has another name, change
+`main` there, or nothing is deployed.
 
 A Supabase project on the free plan pauses when nobody uses it. The API then has no database and
 `/api/health` stops answering `ok` until someone restores the project from the Supabase dashboard.
