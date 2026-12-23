@@ -135,4 +135,43 @@ public class ProjectTests
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*itself*");
     }
+
+    [Fact]
+    public void RemoveTask_DropsTheDependenciesOnItAndKeepsTheOthers()
+    {
+        var (project, a, b, c) = ProjectWithThreeTasks();
+        project.AddTaskDependency(b.Id, a.Id, DependencyType.FinishToStart); // A -> B
+        project.AddTaskDependency(c.Id, a.Id, DependencyType.FinishToStart); // A -> C
+        project.AddTaskDependency(c.Id, b.Id, DependencyType.FinishToStart); // B -> C
+
+        project.RemoveTask(b.Id);
+
+        project.Tasks.Should().BeEquivalentTo(new[] { a, c });
+        c.Dependencies.Should().ContainSingle().Which.PredecessorTaskId.Should().Be(a.Id);
+    }
+
+    [Fact]
+    public void RemoveTask_MovesItsSubtasksUpToItsOwnParent()
+    {
+        var project = new Project(Guid.NewGuid(), "Line 3 Upgrade", "L3U", new DateOnly(2026, 1, 1));
+        var (start, end) = (new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 9));
+        var phase = project.AddTask("Phase", start, end);
+        var group = project.AddTask("Group", start, end, phase.Id);
+        var step = project.AddTask("Step", start, end, group.Id);
+
+        project.RemoveTask(group.Id);
+        step.ParentTaskId.Should().Be(phase.Id);
+
+        project.RemoveTask(phase.Id);
+        step.ParentTaskId.Should().BeNull();
+    }
+
+    [Fact]
+    public void RemoveTask_NotInTheProject_Throws()
+    {
+        var (project, _, _, _) = ProjectWithThreeTasks();
+
+        project.Invoking(p => p.RemoveTask(Guid.NewGuid())).Should().Throw<InvalidOperationException>().WithMessage("*Task*not found*");
+        project.Tasks.Should().HaveCount(3);
+    }
 }

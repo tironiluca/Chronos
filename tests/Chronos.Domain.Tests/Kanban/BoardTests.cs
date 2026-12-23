@@ -95,4 +95,63 @@ public class BoardTests
 
         act.Should().Throw<InvalidOperationException>().WithMessage("*Card*not found*");
     }
+
+    [Fact]
+    public void Rename_ChangesBoardColumnAndCard_AndRefusesAnEmptyName()
+    {
+        var board = new Board(Guid.NewGuid(), "Lien 3");
+        var column = board.AddColumn("Too Do", 0);
+        var card = column.AddCard("Instal PLC");
+
+        board.Rename("Line 3");
+        column.Rename("To Do");
+        card.Rename("Install PLC");
+
+        (board.Name, column.Name, card.Title).Should().Be(("Line 3", "To Do", "Install PLC"));
+        board.Invoking(b => b.Rename(" ")).Should().Throw<ArgumentException>();
+        column.Invoking(c => c.Rename("")).Should().Throw<ArgumentException>();
+        card.Invoking(c => c.Rename(" ")).Should().Throw<ArgumentException>();
+    }
+
+    [Fact]
+    public void RemoveColumn_WithCards_ThrowsUntilTheyAreGone()
+    {
+        var board = new Board(Guid.NewGuid(), "Line 3 Kanban");
+        var todo = board.AddColumn("To Do", 0);
+        var card = todo.AddCard("Install PLC");
+
+        board.Invoking(b => b.RemoveColumn(todo.Id)).Should().Throw<InvalidOperationException>()
+            .WithMessage("Column 'To Do' still has cards. Move or delete them first.");
+        board.Columns.Should().ContainSingle();
+
+        todo.RemoveCard(card.Id);
+        board.RemoveColumn(todo.Id);
+
+        board.Columns.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Remove_WhatIsNotThere_Throws()
+    {
+        var board = new Board(Guid.NewGuid(), "Line 3 Kanban");
+        var todo = board.AddColumn("To Do", 0);
+        var cardElsewhere = board.AddColumn("Done", 1).AddCard("Install PLC");
+
+        board.Invoking(b => b.RemoveColumn(Guid.NewGuid())).Should().Throw<InvalidOperationException>().WithMessage("*Column*not found*");
+        todo.Invoking(c => c.RemoveCard(cardElsewhere.Id)).Should().Throw<InvalidOperationException>().WithMessage("*Card*not found*");
+    }
+
+    [Fact]
+    public void UnlinkTask_ClearsTheLinkOfItsCardsOnly()
+    {
+        var board = new Board(Guid.NewGuid(), "Line 3 Kanban");
+        var (deletedTask, otherTask) = (Guid.NewGuid(), Guid.NewGuid());
+        var linked = board.AddColumn("To Do", 0).AddCard("Install PLC", deletedTask);
+        var other = board.AddColumn("Done", 1).AddCard("Survey", otherTask);
+
+        board.UnlinkTask(deletedTask);
+
+        linked.GanttTaskId.Should().BeNull();
+        other.GanttTaskId.Should().Be(otherTask);
+    }
 }

@@ -7,6 +7,7 @@ import {
   CreateGanttTaskPayload,
   CreateProjectPayload,
   ProjectDto,
+  RenameGanttTaskPayload,
   RescheduleGanttTaskPayload,
   UpdateGanttTaskProgressPayload
 } from './project.model';
@@ -36,6 +37,15 @@ export class ProjectService {
 
   createTask(projectId: string, payload: CreateGanttTaskPayload) {
     return this.http.post<string>(`/api/projects/${projectId}/tasks`, payload);
+  }
+
+  renameTask(projectId: string, taskId: string, payload: RenameGanttTaskPayload) {
+    return this.http.patch<void>(`/api/projects/${projectId}/tasks/${taskId}/name`, payload);
+  }
+
+  // Other tasks stop depending on it, and cards that point at it stay without the link.
+  deleteTask(projectId: string, taskId: string) {
+    return this.http.delete<void>(`/api/projects/${projectId}/tasks/${taskId}`);
   }
 
   assignTaskUser(projectId: string, taskId: string, payload: AssignGanttTaskUserPayload) {

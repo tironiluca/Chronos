@@ -2,6 +2,7 @@ import { Component, computed, input, linkedSignal, output, signal } from '@angul
 import { DependencyType, GanttTaskDto } from '../../core/api/project.model';
 import { UserDirectoryEntryDto } from '../../core/api/user.model';
 import { UserPickerComponent } from '../users/user-picker.component';
+import { ConfirmDeleteComponent } from '../../shared/ui/confirm-delete.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { formatDateRange } from '../../shared/format';
 
@@ -48,7 +49,7 @@ export function dependentsOf(tasks: GanttTaskDto[], taskId: string): Set<string>
 // reloads, after which the drafts below re-sync to the new task values (linkedSignal).
 @Component({
   selector: 'chronos-gantt-task-editor',
-  imports: [UserPickerComponent, IconComponent],
+  imports: [UserPickerComponent, IconComponent, ConfirmDeleteComponent],
   template: `
     <details class="task-editor">
       <summary class="task-summary">
@@ -71,6 +72,15 @@ export function dependentsOf(tasks: GanttTaskDto[], taskId: string): Set<string>
       </summary>
 
       <div class="task-body">
+        <form class="section" (submit)="onRename($event)">
+          <span class="section-label">Name</span>
+          <div class="section-controls">
+            <input type="text" maxlength="200" class="wide" [attr.aria-label]="'New name for ' + task().name" [value]="nameDraft()"
+              (input)="nameDraft.set($any($event.target).value)" />
+            <button type="submit" [disabled]="!nameDirty()">Rename</button>
+          </div>
+        </form>
+
         <form class="section" (submit)="onReschedule($event)">
           <span class="section-label">Schedule</span>
           <div class="section-controls">
@@ -128,6 +138,8 @@ export function dependentsOf(tasks: GanttTaskDto[], taskId: string): Set<string>
             </form>
           }
         </div>
+
+        <chronos-confirm-delete [name]="task().name" [question]="deleteQuestion()" (confirmed)="delete.emit()" />
       </div>
     </details>
   `,
@@ -271,6 +283,11 @@ export function dependentsOf(tasks: GanttTaskDto[], taskId: string): Set<string>
         flex: 1 1 160px;
       }
 
+      .wide {
+        flex: 1 1 240px;
+        min-width: 0;
+      }
+
       .narrow {
         width: 6rem;
         flex: none;
@@ -318,6 +335,8 @@ export class GanttTaskEditorComponent {
   users = input.required<UserDirectoryEntryDto[]>();
 
   assign = output<string | null>();
+  rename = output<string>();
+  delete = output<void>();
   reschedule = output<TaskScheduleChange>();
   progress = output<number>();
   addDependency = output<TaskDependencyDraft>();
@@ -326,6 +345,7 @@ export class GanttTaskEditorComponent {
   protected readonly dependencyTypes = DEPENDENCY_TYPES;
   protected readonly range = computed(() => formatDateRange(this.task().startDate, this.task().endDate));
 
+  protected readonly nameDraft = linkedSignal(() => this.task().name);
   protected readonly startDraft = linkedSignal(() => this.task().startDate);
   protected readonly endDraft = linkedSignal(() => this.task().endDate);
   protected readonly progressDraft = linkedSignal(() => this.task().progressPercent);
@@ -333,6 +353,10 @@ export class GanttTaskEditorComponent {
   protected readonly typeDraft = signal<DependencyType>('FinishToStart');
   protected readonly lagDraft = signal(0);
 
+  protected readonly nameDirty = computed(() => {
+    const name = this.nameDraft().trim();
+    return !!name && name !== this.task().name;
+  });
   protected readonly scheduleDirty = computed(
     () =>
       !!this.startDraft() &&
@@ -356,11 +380,22 @@ export class GanttTaskEditorComponent {
     return this.tasks().filter((t) => t.id !== self.id && !self.dependencies.includes(t.id) && !excluded.has(t.id));
   });
 
+  protected readonly deleteQuestion = computed(() => {
+    const dependents = this.tasks().filter((t) => t.dependencies.includes(this.task().id));
+    if (dependents.length === 0) return 'Delete this task?';
+    return `Delete this task? ${dependents.length === 1 ? `“${dependents[0].name}”` : `${dependents.length} tasks`} will no longer depend on it.`;
+  });
+
   // An inverted range is easy to produce mid-edit with two date inputs, so it's caught here
   // rather than round-tripped as a 400.
   protected readonly scheduleError = computed(() =>
     this.startDraft() && this.endDraft() && this.endDraft() < this.startDraft() ? 'End date cannot precede start date.' : null
   );
+
+  onRename(event: Event): void {
+    event.preventDefault();
+    if (this.nameDirty()) this.rename.emit(this.nameDraft().trim());
+  }
 
   onReschedule(event: Event): void {
     event.preventDefault();

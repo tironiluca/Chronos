@@ -37,6 +37,14 @@ public class GanttTask : Entity
         ProgressPercent = 0;
     }
 
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Task name is required.", nameof(name));
+
+        Name = name;
+    }
+
     public void Reschedule(DateOnly startDate, DateOnly endDate)
     {
         if (endDate < startDate)
@@ -81,5 +89,13 @@ public class GanttTask : Entity
             ?? throw new InvalidOperationException($"Task does not depend on '{predecessorTaskId}'.");
 
         _dependencies.Remove(dependency);
+    }
+
+    // Project.RemoveTask is the only caller: what referred to the deleted task lets go of it.
+    internal void ForgetTask(GanttTask deleted)
+    {
+        _dependencies.RemoveAll(d => d.PredecessorTaskId == deleted.Id);
+        if (ParentTaskId == deleted.Id)
+            ParentTaskId = deleted.ParentTaskId;
     }
 }

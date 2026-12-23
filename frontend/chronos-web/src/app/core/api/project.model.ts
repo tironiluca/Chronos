@@ -39,6 +39,10 @@ export interface CreateGanttTaskPayload {
   parentTaskId: string | null;
 }
 
+export interface RenameGanttTaskPayload {
+  name: string;
+}
+
 export interface RescheduleGanttTaskPayload {
   startDate: string; // ISO date
   endDate: string; // ISO date

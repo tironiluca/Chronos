@@ -28,11 +28,38 @@ public class Board : AggregateRoot
         ProjectId = projectId;
     }
 
+    public void Rename(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Board name is required.", nameof(name));
+
+        Name = name;
+    }
+
     public KanbanColumn AddColumn(string name, int order)
     {
         var column = new KanbanColumn(Id, name, order);
         _columns.Add(column);
         return column;
+    }
+
+    // Only an empty column: its cards would go with it, and whoever deletes a column may not have
+    // looked at every card in it.
+    public void RemoveColumn(Guid columnId)
+    {
+        var column = _columns.FirstOrDefault(c => c.Id == columnId)
+            ?? throw new InvalidOperationException($"Column '{columnId}' was not found.");
+        if (column.Cards.Count > 0)
+            throw new InvalidOperationException($"Column '{column.Name}' still has cards. Move or delete them first.");
+
+        _columns.Remove(column);
+    }
+
+    // The task was deleted: its cards stay, without the link.
+    public void UnlinkTask(Guid ganttTaskId)
+    {
+        foreach (var card in _columns.SelectMany(c => c.Cards).Where(c => c.GanttTaskId == ganttTaskId))
+            card.UnlinkTask();
     }
 
     // Moves a card between two columns of this board (appended to the target column -- cards

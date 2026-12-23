@@ -5,7 +5,13 @@ using Chronos.Application.Kanban.Commands.AssignKanbanCardUser;
 using Chronos.Application.Kanban.Commands.CreateBoard;
 using Chronos.Application.Kanban.Commands.CreateKanbanCard;
 using Chronos.Application.Kanban.Commands.CreateKanbanColumn;
+using Chronos.Application.Kanban.Commands.DeleteBoard;
+using Chronos.Application.Kanban.Commands.DeleteKanbanCard;
+using Chronos.Application.Kanban.Commands.DeleteKanbanColumn;
 using Chronos.Application.Kanban.Commands.MoveKanbanCard;
+using Chronos.Application.Kanban.Commands.RenameBoard;
+using Chronos.Application.Kanban.Commands.RenameKanbanCard;
+using Chronos.Application.Kanban.Commands.RenameKanbanColumn;
 using Chronos.Application.Kanban.Queries.GetBoardById;
 using Chronos.Application.Kanban.Queries.GetBoardsByOrganization;
 using Chronos.Application.Kanban;
@@ -41,6 +47,21 @@ public static class KanbanEndpoints
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
         }).ReturnsOk<BoardDetailDto>();
 
+        group.MapPatch("/{boardId:guid}/name", async (
+            Guid boardId, RenameBoardBody body, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new RenameBoardCommand(user.GetOrganizationId(), boardId, body.Name));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        // Takes its columns and cards with it, unlike a column, which has to be empty.
+        group.MapDelete("/{boardId:guid}", async (
+            Guid boardId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new DeleteBoardCommand(user.GetOrganizationId(), boardId));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
         group.MapPost("/{boardId:guid}/columns", async (Guid boardId, CreateKanbanColumnBody body, ClaimsPrincipal user, ISender sender) =>
         {
             var command = new CreateKanbanColumnCommand(user.GetOrganizationId(), boardId, body.Name, body.Order);
@@ -49,6 +70,20 @@ public static class KanbanEndpoints
                 ? Results.Created($"/api/boards/{boardId}/columns/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
         }).ReturnsCreated();
+
+        group.MapPatch("/{boardId:guid}/columns/{columnId:guid}/name", async (
+            Guid boardId, Guid columnId, RenameKanbanColumnBody body, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new RenameKanbanColumnCommand(user.GetOrganizationId(), boardId, columnId, body.Name));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        group.MapDelete("/{boardId:guid}/columns/{columnId:guid}", async (
+            Guid boardId, Guid columnId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new DeleteKanbanColumnCommand(user.GetOrganizationId(), boardId, columnId));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
 
         group.MapPost("/{boardId:guid}/columns/{columnId:guid}/cards", async (
             Guid boardId, Guid columnId, CreateKanbanCardBody body, ClaimsPrincipal user, ISender sender) =>
@@ -59,6 +94,20 @@ public static class KanbanEndpoints
                 ? Results.Created($"/api/boards/{boardId}/columns/{columnId}/cards/{result.Value}", result.Value)
                 : Results.BadRequest(result.Error);
         }).ReturnsCreated();
+
+        group.MapPatch("/{boardId:guid}/columns/{columnId:guid}/cards/{cardId:guid}/title", async (
+            Guid boardId, Guid columnId, Guid cardId, RenameKanbanCardBody body, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new RenameKanbanCardCommand(user.GetOrganizationId(), boardId, columnId, cardId, body.Title));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        group.MapDelete("/{boardId:guid}/columns/{columnId:guid}/cards/{cardId:guid}", async (
+            Guid boardId, Guid columnId, Guid cardId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new DeleteKanbanCardCommand(user.GetOrganizationId(), boardId, columnId, cardId));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
 
         group.MapPatch("/{boardId:guid}/columns/{columnId:guid}/cards/{cardId:guid}/assignee", async (
             Guid boardId, Guid columnId, Guid cardId, AssignKanbanCardUserBody body, ClaimsPrincipal user, ISender sender) =>
@@ -78,6 +127,9 @@ public static class KanbanEndpoints
     }
 
     public record CreateBoardBody(string Name, Guid? ProjectId);
+    public record RenameBoardBody(string Name);
+    public record RenameKanbanColumnBody(string Name);
+    public record RenameKanbanCardBody(string Title);
     public record CreateKanbanColumnBody(string Name, int Order);
     public record CreateKanbanCardBody(string Title, Guid? GanttTaskId);
     public record AssignKanbanCardUserBody(Guid? UserId);

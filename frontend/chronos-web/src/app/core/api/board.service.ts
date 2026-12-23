@@ -8,7 +8,9 @@ import {
   CreateBoardPayload,
   CreateKanbanCardPayload,
   CreateKanbanColumnPayload,
-  MoveKanbanCardPayload
+  MoveKanbanCardPayload,
+  RenameKanbanCardPayload,
+  RenamePayload
 } from './board.model';
 
 @Injectable({ providedIn: 'root' })
@@ -33,12 +35,38 @@ export class BoardService {
     return this.http.post<string>('/api/boards', payload);
   }
 
+  rename(boardId: string, payload: RenamePayload) {
+    return this.http.patch<void>(`/api/boards/${boardId}/name`, payload);
+  }
+
+  // Its columns and cards go with it.
+  delete(boardId: string) {
+    return this.http.delete<void>(`/api/boards/${boardId}`);
+  }
+
   createColumn(boardId: string, payload: CreateKanbanColumnPayload) {
     return this.http.post<string>(`/api/boards/${boardId}/columns`, payload);
   }
 
+  renameColumn(boardId: string, columnId: string, payload: RenamePayload) {
+    return this.http.patch<void>(`/api/boards/${boardId}/columns/${columnId}/name`, payload);
+  }
+
+  // The server refuses a column that still has cards.
+  deleteColumn(boardId: string, columnId: string) {
+    return this.http.delete<void>(`/api/boards/${boardId}/columns/${columnId}`);
+  }
+
   createCard(boardId: string, columnId: string, payload: CreateKanbanCardPayload) {
     return this.http.post<string>(`/api/boards/${boardId}/columns/${columnId}/cards`, payload);
+  }
+
+  renameCard(boardId: string, columnId: string, cardId: string, payload: RenameKanbanCardPayload) {
+    return this.http.patch<void>(`/api/boards/${boardId}/columns/${columnId}/cards/${cardId}/title`, payload);
+  }
+
+  deleteCard(boardId: string, columnId: string, cardId: string) {
+    return this.http.delete<void>(`/api/boards/${boardId}/columns/${columnId}/cards/${cardId}`);
   }
 
   assignCardUser(boardId: string, columnId: string, cardId: string, payload: AssignKanbanCardUserPayload) {

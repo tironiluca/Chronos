@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { signal } from '@angular/core';
 import { throwError } from 'rxjs';
 import { ProjectGanttPageComponent } from './project-gantt-page.component';
 import { GanttChartComponent } from './gantt-chart.component';
+import { GanttTaskEditorComponent } from './gantt-task-editor.component';
 import { GANTT_RENDERER, GanttChangeHandlers, IGanttRenderer } from './gantt-renderer';
 import { ProjectService } from '../../core/api/project.service';
 import { BoardService } from '../../core/api/board.service';
@@ -211,5 +213,17 @@ describe('ProjectGanttPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('input[placeholder="Install PLC"]')).not.toBeNull();
+  });
+
+  it('renames and deletes a task, reloading the project each time', () => {
+    const { fixture, fakeProjectService } = setup([makeTask({ id: 't1', startDate: '2026-01-05', endDate: '2026-01-10' })]);
+    const editor = fixture.debugElement.query(By.directive(GanttTaskEditorComponent)).componentInstance as GanttTaskEditorComponent;
+
+    editor.rename.emit('Install PLC');
+    editor.delete.emit();
+
+    expect(fakeProjectService.renameTask).toHaveBeenCalledWith('p1', 't1', { name: 'Install PLC' });
+    expect(fakeProjectService.deleteTask).toHaveBeenCalledWith('p1', 't1');
+    expect(fakeProjectService.projectReload).toHaveBeenCalledTimes(2);
   });
 });

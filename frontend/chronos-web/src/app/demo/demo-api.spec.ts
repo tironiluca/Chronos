@@ -117,6 +117,36 @@ describe('demo', () => {
     expect(before.columns[2].cards).toEqual([]);
   });
 
+  it('renames and deletes like the API: a column when it is empty, a task without leaving references', () => {
+    const board = () => call<BoardDetailDto>('ada', 'GET', '/api/boards/brd-l3u').body;
+    const cards = () => board().columns.flatMap((column) => column.cards);
+    const tasks = () => call<ProjectDto>('ada', 'GET', '/api/projects/prj-l3u').body.tasks;
+    const column = board().columns.find((c) => c.cards.length > 0)!;
+    const columnUrl = `/api/boards/brd-l3u/columns/${column.id}`;
+
+    expect(call('ada', 'PATCH', '/api/boards/brd-l3u/name', { name: ' Line 3 ' }).status).toBe(204);
+    expect(call('ada', 'PATCH', `${columnUrl}/name`, { name: ' ' })).toEqual({ status: 400, body: "'Name' must not be empty." });
+    expect(call('ada', 'PATCH', `${columnUrl}/cards/${column.cards[0].id}/title`, { title: 'Renamed' }).status).toBe(204);
+    expect(board().name).toBe('Line 3');
+    expect(cards().filter((card) => card.title === 'Renamed')).toHaveLength(1);
+
+    expect(call('ada', 'DELETE', columnUrl)).toEqual({ status: 400, body: `Column '${column.name}' still has cards. Move or delete them first.` });
+    column.cards.forEach((card) => expect(call('ada', 'DELETE', `${columnUrl}/cards/${card.id}`).status).toBe(204));
+    expect(call('ada', 'DELETE', columnUrl).status).toBe(204);
+    expect(board().columns.map((c) => c.id)).not.toContain(column.id);
+
+    const linked = cards().find((card) => card.ganttTaskId)!;
+    const taskId = linked.ganttTaskId!;
+    expect(call('ada', 'PATCH', `/api/projects/prj-l3u/tasks/${taskId}/name`, { name: 'New name' }).status).toBe(204);
+    expect(tasks().find((task) => task.id === taskId)!.name).toBe('New name');
+    expect(call('ada', 'DELETE', `/api/projects/prj-l3u/tasks/${taskId}`).status).toBe(204);
+    expect(tasks().some((task) => task.id === taskId || task.dependencies.includes(taskId))).toBe(false);
+    expect(cards().find((card) => card.id === linked.id)!.ganttTaskId).toBeNull();
+
+    expect(call('ada', 'DELETE', '/api/boards/brd-l3u').status).toBe(204);
+    expect(call('ada', 'GET', '/api/boards/brd-l3u')).toEqual({ status: 400, body: "Board 'brd-l3u' was not found." });
+  });
+
   it('creates projects and tasks, once per code', () => {
     const id = call<string>('cleo', 'POST', '/api/projects', { name: 'Paint shop', code: 'pnt', startDate: '2027-01-04' }).body;
     call('cleo', 'POST', `/api/projects/${id}/tasks`, { name: 'Prime', startDate: '2027-01-04', endDate: '2027-01-08' });

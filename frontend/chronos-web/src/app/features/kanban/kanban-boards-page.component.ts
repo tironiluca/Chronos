@@ -1,5 +1,6 @@
 import { IconComponent } from '../../shared/ui/icon.component';
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { BoardService } from '../../core/api/board.service';
 import { KanbanBoardComponent } from './kanban-board.component';
 import { ProjectPickerComponent } from '../projects/project-picker.component';
@@ -59,7 +60,7 @@ import { errorMessage } from '../../shared/http-error';
         <p class="error">Could not load boards.</p>
       }
       <ul class="chips" aria-label="Boards">
-        @for (board of resource.value(); track board.id) {
+        @for (board of boards(); track board.id) {
           <li>
             <button
               type="button"
@@ -81,7 +82,7 @@ import { errorMessage } from '../../shared/http-error';
       </ul>
 
       @if (activeBoardId(); as boardId) {
-        <chronos-kanban-board [boardId]="boardId" />
+        <chronos-kanban-board [boardId]="boardId" (renamed)="resource.reload()" (deleted)="onDeleted($event)" />
       }
     </div>
   `,
@@ -104,14 +105,20 @@ import { errorMessage } from '../../shared/http-error';
 })
 export class KanbanBoardsPageComponent {
   private readonly boardService = inject(BoardService);
+  private readonly router = inject(Router);
 
   protected readonly resource = this.boardService.boardsResource();
   // Bound from the ?boardId= query param via withComponentInputBinding.
   boardId = input<string | undefined>();
 
+  // A board deleted here leaves the list at once, not when the reload is back.
+  private readonly deletedBoardIds = signal<string[]>([]);
+  protected readonly boards = computed(() =>
+    this.resource.value()?.filter((board) => !this.deletedBoardIds().includes(board.id))
+  );
   protected readonly selectedBoardId = linkedSignal<string | null>(() => this.boardId() ?? null);
   // Falls back to the first board so the page never opens on an empty canvas.
-  protected readonly activeBoardId = computed(() => this.selectedBoardId() ?? this.resource.value()?.[0]?.id ?? null);
+  protected readonly activeBoardId = computed(() => this.selectedBoardId() ?? this.boards()?.[0]?.id ?? null);
   protected readonly newBoardName = signal('');
   protected readonly newBoardProjectId = signal<string | null>(null);
   protected readonly submitting = signal(false);
@@ -119,8 +126,16 @@ export class KanbanBoardsPageComponent {
   // Same pattern as the projects page: the form hides behind "New board" once boards exist.
   protected readonly showForm = signal(false);
   protected readonly formVisible = computed(
-    () => this.showForm() || this.resource.value()?.length === 0
+    () => this.showForm() || this.boards()?.length === 0
   );
+
+  onDeleted(boardId: string): void {
+    this.deletedBoardIds.update((ids) => [...ids, boardId]);
+    this.selectedBoardId.set(null);
+    this.resource.reload();
+    // Or a reload of the page would ask for the deleted board again.
+    if (this.boardId()) void this.router.navigate([], { queryParams: { boardId: null }, queryParamsHandling: 'merge', replaceUrl: true });
+  }
 
   onCreateBoard(event: Event): void {
     event.preventDefault();

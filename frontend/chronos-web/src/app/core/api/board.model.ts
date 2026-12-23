@@ -36,6 +36,15 @@ export interface CreateBoardPayload {
   projectId: string | null;
 }
 
+// Boards and columns; a card has a title instead.
+export interface RenamePayload {
+  name: string;
+}
+
+export interface RenameKanbanCardPayload {
+  title: string;
+}
+
 export interface CreateKanbanColumnPayload {
   name: string;
   order: number;

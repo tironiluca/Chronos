@@ -10,8 +10,10 @@ The list shows each project with its status, number of tasks and overall progres
 its Gantt chart and, below it, the tasks in order of start date.
 
 - Drag a bar to reschedule a task, its end to change the length, its handle to set the progress. The
-  same fields can be edited in the task list, along with the assignee and the dependencies.
+  same fields can be edited in the task list, along with the name, the assignee and the dependencies.
 - A task can depend on others in the same project. A dependency that would make a circle is refused.
+- A task can be deleted from the list. Tasks that depended on it no longer do, and cards that point at it
+  stay without the link.
 - Dependencies inform, they don't enforce: dragging a bar on the chart takes its dependent tasks
   along, while changing dates in the list moves that task only.
 - A project's code is unique in the organization.
@@ -25,6 +27,9 @@ week. Chips narrow the rows to the projects you pick.
 
 A board starts with *To Do*, *In Progress* and *Done*, and takes more columns. Drag a card to another
 column or use its *Move to…* list. A card can have an assignee.
+
+The pencil next to a board, a column or a card renames or deletes it. A column has to be empty first; a
+board takes its cards with it. What is deleted is gone for the whole company, and can't be brought back.
 
 A board can belong to a project. Its cards can then point at the project's tasks, and the board and
 the project link to each other.

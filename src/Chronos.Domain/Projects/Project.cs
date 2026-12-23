@@ -38,6 +38,19 @@ public class Project : AggregateRoot
         return task;
     }
 
+    // No task keeps a reference to the deleted one: those that depended on it no longer do, and its
+    // subtasks move up to its own parent. Cards that point at it are on boards, another aggregate --
+    // see DeleteGanttTaskCommandHandler.
+    public void RemoveTask(Guid taskId)
+    {
+        var task = _tasks.FirstOrDefault(t => t.Id == taskId)
+            ?? throw new InvalidOperationException($"Task '{taskId}' was not found.");
+
+        _tasks.Remove(task);
+        foreach (var other in _tasks)
+            other.ForgetTask(task);
+    }
+
     // Graph-level invariants for a dependency edge predecessor -> task: both tasks belong to this
     // project, and the edge doesn't close a cycle (a cycle makes the schedule unsatisfiable and
     // would loop any renderer/scheduler that walks the graph). Task-local checks (self-reference,

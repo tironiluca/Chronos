@@ -12,6 +12,9 @@ public interface IBoardRepository
     // board in the organization, not just one board's.
     Task<IReadOnlyList<Board>> GetDetailedByOrganizationAsync(Guid organizationId, CancellationToken cancellationToken = default);
 
+    // The organization's boards with a card that points at this task, with their columns and cards.
+    Task<IReadOnlyList<Board>> GetByLinkedTaskAsync(Guid organizationId, Guid ganttTaskId, CancellationToken cancellationToken = default);
+
     Task AddAsync(Board board, CancellationToken cancellationToken = default);
 
     // Call after adding a column to an already-persisted Board's Columns collection -- see
@@ -21,6 +24,9 @@ public interface IBoardRepository
     // Call after adding a card to an already-persisted KanbanColumn's Cards collection -- same
     // reasoning as TrackNewColumn, one level deeper.
     void TrackNewCard(KanbanCard card);
+
+    // Takes the board's columns and cards with it.
+    void Remove(Board board);
 
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 }

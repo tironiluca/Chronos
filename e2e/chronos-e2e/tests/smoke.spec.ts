@@ -94,6 +94,31 @@ test('a new organization can sign up, invite a colleague, plan a project, track 
     await expect(done.locator('.kanban-card')).toContainText('Order parts');
   });
 
+  await test.step('correct a name, and delete a card, an empty column and a task', async () => {
+    await page.getByRole('button', { name: 'Rename or delete Order parts' }).click();
+    await page.getByLabel('New name for Order parts').fill('Order spare parts');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.locator('.kanban-card-title')).toHaveText('Order spare parts');
+
+    for (const name of ['Order spare parts', 'In Progress']) {
+      await page.getByRole('button', { name: `Rename or delete ${name}` }).click();
+      await page.getByRole('button', { name: `Delete ${name}`, exact: true }).click();
+      await page.getByRole('button', { name: `Delete ${name}`, exact: true }).click();
+    }
+    await expect(page.locator('.kanban-card')).toHaveCount(0);
+    await expect(page.locator('.kanban-column h3')).toHaveText(['To Do', 'Done']);
+
+    await page.getByRole('link', { name: /Gantt: L3U/ }).click();
+    await page.locator('.task-name').click();
+    await page.getByLabel('New name for Install PLC').fill('Install controller');
+    await page.getByRole('button', { name: 'Rename' }).click();
+    await expect(page.locator('.gantt-container svg')).toContainText('Install controller');
+
+    await page.getByRole('button', { name: 'Delete Install controller' }).click();
+    await page.getByRole('button', { name: 'Delete Install controller' }).click();
+    await expect(page.getByText('No tasks yet')).toBeVisible();
+  });
+
   await test.step('an expired token is renewed without anyone noticing, and logging out reaches every tab', async () => {
     await admin.goto('/leave');
     await admin.evaluate(() => {

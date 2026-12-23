@@ -98,7 +98,7 @@ base images are pinned to an exact commit or digest; Dependabot moves the pins.
 
 ## End-to-end tests
 
-E2E (one smoke flow: sign up → invite → leave → project/Gantt → board → change password). Playwright starts the API, on its own
+E2E (one smoke flow: sign up → invite → leave → project/Gantt → board → rename and delete → change password). Playwright starts the API, on its own
 SQLite file, and the dev server, or reuses the ones already running:
 ```
 cd e2e/chronos-e2e
