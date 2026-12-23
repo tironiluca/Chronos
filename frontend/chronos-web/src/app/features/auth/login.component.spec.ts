@@ -19,9 +19,23 @@ describe('LoginComponent', () => {
 
   afterEach(() => httpMock.verify());
 
-  it('logs in and navigates to /leave on success', () => {
+  function create(open = true) {
     const fixture = TestBed.createComponent(LoginComponent);
     fixture.detectChanges();
+    httpMock.expectOne('/api/organizations/registration').flush({ open });
+    return fixture;
+  }
+
+  it.each([true, false])('offers to register an organization only where that is possible (%s)', async (open) => {
+    const fixture = create(open);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(!!fixture.nativeElement.querySelector('a[href="/register-organization"]')).toBe(open);
+  });
+
+  it('logs in and navigates to /leave on success', () => {
+    const fixture = create();
     const navigateSpy = jest.spyOn(router, 'navigateByUrl');
 
     const instance = fixture.componentInstance as unknown as {
@@ -49,8 +63,7 @@ describe('LoginComponent', () => {
   });
 
   it('shows an error message on invalid credentials', () => {
-    const fixture = TestBed.createComponent(LoginComponent);
-    fixture.detectChanges();
+    const fixture = create();
 
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
 
@@ -62,8 +75,7 @@ describe('LoginComponent', () => {
   });
 
   it("doesn't blame the credentials when the API is down", () => {
-    const fixture = TestBed.createComponent(LoginComponent);
-    fixture.detectChanges();
+    const fixture = create();
 
     fixture.nativeElement.querySelector('form').dispatchEvent(new Event('submit'));
 

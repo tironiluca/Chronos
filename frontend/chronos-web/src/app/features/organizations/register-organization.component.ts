@@ -16,43 +16,47 @@ import { errorMessage } from '../../shared/http-error';
       </a>
       <form class="auth-card" (submit)="onSubmit($event)">
         <h1>Register organization</h1>
-        <p class="auth-subtitle">You become its first Admin and invite the others.</p>
-        <label>
-          Organization name
-          <input type="text" autocomplete="organization" required [value]="name()" (input)="name.set($any($event.target).value)" />
-        </label>
-        <label>
-          Organization code
-          <input
-            type="text"
-            required
-            placeholder="Short unique code, e.g. ACME"
-            [value]="code()"
-            (input)="code.set($any($event.target).value)"
-          />
-        </label>
-        <label>
-          Your name
-          <input type="text" autocomplete="name" required [value]="displayName()" (input)="displayName.set($any($event.target).value)" />
-        </label>
-        <label>
-          Email
-          <input type="email" autocomplete="username" required [value]="email()" (input)="email.set($any($event.target).value)" />
-        </label>
-        <label>
-          Password
-          <input
-            type="password"
-            autocomplete="new-password"
-            required
-            placeholder="At least 8 characters"
-            [value]="password()"
-            (input)="password.set($any($event.target).value)" />
-        </label>
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
+        @if (registration.value()?.open === false) {
+          <p class="auth-subtitle">New organizations can&rsquo;t be created here.</p>
+        } @else {
+          <p class="auth-subtitle">You become its first Admin and invite the others.</p>
+          <label>
+            Organization name
+            <input type="text" autocomplete="organization" required [value]="name()" (input)="name.set($any($event.target).value)" />
+          </label>
+          <label>
+            Organization code
+            <input
+              type="text"
+              required
+              placeholder="Short unique code, e.g. ACME"
+              [value]="code()"
+              (input)="code.set($any($event.target).value)"
+            />
+          </label>
+          <label>
+            Your name
+            <input type="text" autocomplete="name" required [value]="displayName()" (input)="displayName.set($any($event.target).value)" />
+          </label>
+          <label>
+            Email
+            <input type="email" autocomplete="username" required [value]="email()" (input)="email.set($any($event.target).value)" />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              autocomplete="new-password"
+              required
+              placeholder="At least 8 characters"
+              [value]="password()"
+              (input)="password.set($any($event.target).value)" />
+          </label>
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+          <button type="submit" [disabled]="submitting()">Create organization</button>
         }
-        <button type="submit" [disabled]="submitting()">Create organization</button>
         <div class="auth-footer">
           <p>Joining a team? Open the invitation link from its Admin.</p>
           <p>Already have an account? <a routerLink="/login">Log in</a></p>
@@ -66,6 +70,8 @@ export class RegisterOrganizationComponent {
   private readonly organizationService = inject(OrganizationService);
   private readonly authService = inject(AuthService);
 
+  // Until this says closed, or if it can't be loaded, the form is there: the server decides anyway.
+  protected readonly registration = this.organizationService.registrationResource();
   protected readonly name = signal('');
   protected readonly code = signal('');
   protected readonly displayName = signal('');

@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Chronos.Api.Endpoints;
 using Chronos.Application.Common;
+using Chronos.Application.Organizations;
 using Chronos.Application.Projects.Commands.CreateProject;
 using Chronos.Domain.Users;
 using Chronos.Infrastructure;
@@ -24,6 +25,8 @@ builder.Services.AddMediatR(cfg =>
     cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
 });
 builder.Services.AddValidatorsFromAssembly(typeof(CreateProjectCommand).Assembly);
+builder.Services.AddSingleton(services =>
+    services.GetRequiredService<IConfiguration>().GetSection(RegistrationOptions.SectionName).Get<RegistrationOptions>() ?? new());
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
     ?? throw new InvalidOperationException($"Missing '{JwtOptions.SectionName}' configuration section.");

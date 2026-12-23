@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { AuthService } from '../../core/auth/auth.service';
+import { OrganizationService } from '../../core/organizations/organization.service';
 
 @Component({
   selector: 'chronos-login',
@@ -29,7 +30,9 @@ import { AuthService } from '../../core/auth/auth.service';
         }
         <div class="auth-footer">
           <p>New here? Open the invitation link from your organization&rsquo;s Admin.</p>
-          <p>Setting up a team? <a routerLink="/register-organization">Register your organization</a></p>
+          @if (registration.value()?.open) {
+            <p>Setting up a team? <a routerLink="/register-organization">Register your organization</a></p>
+          }
         </div>
       </form>
     </div>
@@ -40,6 +43,7 @@ export class LoginComponent {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
 
+  protected readonly registration = inject(OrganizationService).registrationResource();
   protected readonly email = signal('');
   protected readonly password = signal('');
   protected readonly submitting = signal(false);

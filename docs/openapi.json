@@ -169,6 +169,25 @@
         ]
       }
     },
+    "/api/organizations/registration": {
+      "get": {
+        "tags": [
+          "Organizations"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationRegistrationDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/organizations": {
       "post": {
         "tags": [
@@ -2709,6 +2728,17 @@
           "targetColumnId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "OrganizationRegistrationDto": {
+        "required": [
+          "open"
+        ],
+        "type": "object",
+        "properties": {
+          "open": {
+            "type": "boolean"
           }
         }
       },

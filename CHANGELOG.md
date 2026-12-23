@@ -20,6 +20,8 @@ the same pull request as the change.
   [architecture](docs/ARCHITECTURE.md) and the [gotchas](docs/development.md#gotchas).
 - An *Invitations* page, where an Admin creates a personal link for each new colleague and sees who
   hasn't joined yet.
+- A setting that stops new organizations from being created, for a deployment that has all of its own
+  (`Registration:AllowNewOrganizations`, [deployment.md](docs/deployment.md#vercel-and-supabase)).
 - A page to change your password, next to *Log out*.
 - The end-to-end test runs on every pull request.
 - A favicon.

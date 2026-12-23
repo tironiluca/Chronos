@@ -4,6 +4,7 @@ import { LeaveRequestDto } from '../core/api/leave.model';
 import { GanttTaskDto, ProjectDto } from '../core/api/project.model';
 import { ResourceAvailabilityDto } from '../core/api/resource-availability.model';
 import { LoginResult } from '../core/auth/auth.model';
+import { OrganizationRegistrationDto } from '../core/organizations/organization.model';
 import { DEMO_ORGANIZATION_ID, DemoState, DemoUser } from './demo-data';
 
 export interface DemoRequest {
@@ -148,6 +149,7 @@ export class DemoApi {
   ];
 
   handle(request: DemoRequest): DemoResponse {
+    if (request.path === '/api/organizations/registration') return ok({ open: true } satisfies OrganizationRegistrationDto);
     if (request.path === '/api/auth/login') return this.login(String((request.body as Body)['email']));
     if (['/api/auth/invitation', '/api/auth/register', '/api/organizations'].includes(request.path)) return { status: 400, body: NOT_IN_DEMO };
 
