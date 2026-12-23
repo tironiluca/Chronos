@@ -18,11 +18,21 @@ the same pull request as the change.
 - Topic pages under `docs/`, a contribution guide, security policy, issue forms, weekly dependency
   updates, and checks for vulnerable packages, secrets and broken links. `IMPLEMENTATION_PLAN.md` is now the [roadmap](docs/ROADMAP.md), the
   [architecture](docs/ARCHITECTURE.md) and the [gotchas](docs/development.md#gotchas).
+- An *Invitations* page, where an Admin creates a personal link for each new colleague and sees who
+  hasn't joined yet.
 - A page to change your password, next to *Log out*.
 - The end-to-end test runs on every pull request.
 - A favicon.
 - An [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/tironiluca/Chronos) check with its
   README badge. GitHub Actions and the API's base images are pinned to an exact commit or digest.
+
+### Changed
+- Whoever registers an organization becomes its first Admin, which used to take a change in the
+  database.
+
+### Security
+- Joining an organization takes an invitation from one of its Admins. Before, anyone who knew its id
+  could create an account in it.
 
 ## 2026-12-22
 

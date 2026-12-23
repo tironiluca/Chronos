@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Chronos.Api.Tests.TestSupport;
 using FluentAssertions;
@@ -16,55 +17,52 @@ public class OrganizationEndpointsTests : IClassFixture<WebApplicationFactory<Pr
         _client = factory.WithIsolatedSqlite().CreateClient();
     }
 
+    private Task<HttpResponseMessage> RegisterAsync(string name, string code, string email, string? password = AuthTestHelper.DefaultPassword) =>
+        _client.PostAsJsonAsync("/api/organizations", new { Name = name, Code = code, Email = email, DisplayName = "Ada", Password = password });
+
     [Fact]
-    public async Task Register_WithNewCode_ReturnsCreated()
+    public async Task Register_MakesTheCallerItsAdmin()
     {
-        var response = await _client.PostAsJsonAsync("/api/organizations", new
-        {
-            Name = "Sealed Air Rho",
-            Code = "RHO"
-        });
+        var response = await RegisterAsync("Acme North", "NORTH", "ada.north@example.com");
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
+        _client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await AuthTestHelper.LoginAsync(_client, "ada.north@example.com"));
+        var adminOnly = await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
+        adminOnly.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
     public async Task Register_WithDuplicateCode_ReturnsBadRequest()
     {
-        var payload = new { Name = "Sealed Air Simpsonville", Code = "SIMP" };
-        await _client.PostAsJsonAsync("/api/organizations", payload);
+        await RegisterAsync("Acme South", "SOUTH", "ada.south@example.com");
 
-        var second = await _client.PostAsJsonAsync("/api/organizations", new { Name = "Different Name", Code = "simp" });
+        var second = await RegisterAsync("Different Name", "south", "ben.south@example.com");
 
         second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
-    public async Task Register_WithMissingName_ReturnsBadRequest()
+    public async Task Register_WithAnEmailInUse_ReturnsBadRequestAndCreatesNoOrganization()
     {
-        var response = await _client.PostAsJsonAsync("/api/organizations", new { Name = "", Code = "EMPTY" });
+        await RegisterAsync("Acme East", "EAST", "ada.east@example.com");
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var second = await RegisterAsync("Acme West", "WEST", "Ada.East@example.com");
+        var retryWithAnotherEmail = await RegisterAsync("Acme West", "WEST", "ben.west@example.com");
+
+        second.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        retryWithAnotherEmail.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
-    [Fact]
-    public async Task Register_ThenRegisterUserAgainstReturnedId_ReturnsCreated()
+    [Theory]
+    [InlineData("", "ada.invalid@example.com", AuthTestHelper.DefaultPassword)]
+    [InlineData("Acme", "not-an-email", AuthTestHelper.DefaultPassword)]
+    [InlineData("Acme", "ada.invalid@example.com", "short")]
+    [InlineData("Acme", "ada.invalid@example.com", null)]
+    public async Task Register_WithInvalidInput_ReturnsBadRequest(string name, string email, string? password)
     {
-        var orgResponse = await _client.PostAsJsonAsync("/api/organizations", new
-        {
-            Name = "Sealed Air Charlotte",
-            Code = "CHR"
-        });
-        var organizationId = await orgResponse.Content.ReadFromJsonAsync<Guid>();
+        var response = await RegisterAsync(name, "INVALID", email, password);
 
-        var userResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = "org-flow@example.com",
-            DisplayName = "Org Flow",
-            Password = AuthTestHelper.DefaultPassword
-        });
-
-        userResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 }

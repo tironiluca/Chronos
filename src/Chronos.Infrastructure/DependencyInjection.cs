@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddScoped<IBoardRepository, BoardRepository>();
         services.AddScoped<ILeaveRequestRepository, LeaveRequestRepository>();
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IInvitationRepository, InvitationRepository>();
         services.AddScoped<IRightRepository, RightRepository>();
         services.AddScoped<IPasswordHistoryRepository, PasswordHistoryRepository>();
 

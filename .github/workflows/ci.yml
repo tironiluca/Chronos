@@ -103,7 +103,9 @@ jobs:
         working-directory: e2e/chronos-e2e
         run: |
           npm ci
-          npx playwright install --with-deps chromium
+          # Not --with-deps: the runner has Chromium's libraries, and the extra fonts it adds can take
+          # many minutes from a slow Ubuntu mirror.
+          npx playwright install chromium
 
       - name: Run the smoke test
         working-directory: e2e/chronos-e2e

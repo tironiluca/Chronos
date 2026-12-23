@@ -1,4 +1,5 @@
 import { BoardDetailDto, KanbanCardDto, KanbanColumnDto } from '../core/api/board.model';
+import { CreatedInvitationDto, InvitationDto } from '../core/api/invitation.model';
 import { LeaveRequestDto } from '../core/api/leave.model';
 import { GanttTaskDto, ProjectDto } from '../core/api/project.model';
 import { ResourceAvailabilityDto } from '../core/api/resource-availability.model';
@@ -21,6 +22,7 @@ export interface DemoResponse {
 export const NOT_IN_DEMO =
   'Not available in the demo, which has one invented organization. Pick a person in the demo box to sign in as them.';
 
+const INVITATION_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_MS = 12 * 60 * 60 * 1000;
 const TOKEN_PREFIX = 'demo-';
 
@@ -65,6 +67,16 @@ export class DemoApi {
 
     ['GET', /^\/api\/users\/directory$/, () =>
       ok(this.state.users.map(({ id, displayName, departmentId }) => ({ id, displayName, departmentId })))],
+
+    ['GET', /^\/api\/invitations$/, (caller) =>
+      caller.role === 'Admin' ? ok([...this.state.invitations].sort((a, b) => a.email.localeCompare(b.email))) : forbidden()],
+    ['POST', /^\/api\/invitations$/, (caller, _ids, { body }) => this.invite(caller, body as Body)],
+    ['DELETE', /^\/api\/invitations\/([^/]+)$/, (caller, [id]) => {
+      if (caller.role !== 'Admin') return forbidden();
+      const invitation = found(this.state.invitations.find((candidate) => candidate.id === id), 'Invitation', id);
+      this.state.invitations = this.state.invitations.filter((other) => other !== invitation);
+      return noContent();
+    }],
 
     ['GET', /^\/api\/departments$/, () => ok([...this.state.departments].sort(byName))],
     ['POST', /^\/api\/departments$/, (caller, _ids, { body }) => this.createDepartment(caller, body as Body)],
@@ -137,7 +149,7 @@ export class DemoApi {
 
   handle(request: DemoRequest): DemoResponse {
     if (request.path === '/api/auth/login') return this.login(String((request.body as Body)['email']));
-    if (request.path === '/api/auth/register' || request.path === '/api/organizations') return { status: 400, body: NOT_IN_DEMO };
+    if (['/api/auth/invitation', '/api/auth/register', '/api/organizations'].includes(request.path)) return { status: 400, body: NOT_IN_DEMO };
 
     const caller = this.userForToken(request.token);
     if (!caller) return { status: 401, body: null };
@@ -177,6 +189,22 @@ export class DemoApi {
       expiresAtUtc: new Date(Date.now() + SESSION_MS).toISOString()
     };
     return ok(result);
+  }
+
+  private invite(caller: DemoUser, body: Body): DemoResponse {
+    if (caller.role !== 'Admin') return forbidden();
+    const email = text(body, 'email', 'Email').toLowerCase();
+    if (!/^[^@]+@[^@]+$/.test(email)) throw new Rejected("'Email' is not a valid email address.");
+    if (this.state.users.some((user) => user.email === email)) throw new Rejected(`'${email}' already belongs to your organization.`);
+    const invitation: InvitationDto = {
+      id: this.newId('invitation'),
+      email,
+      role: body['role'] as InvitationDto['role'],
+      expiresAtUtc: new Date(Date.now() + INVITATION_MS).toISOString()
+    };
+    this.state.invitations = [...this.state.invitations.filter((other) => other.email !== email), invitation];
+    const answer: CreatedInvitationDto = { id: invitation.id, token: `demo-${invitation.id}`, expiresAtUtc: invitation.expiresAtUtc };
+    return { status: 201, body: answer };
   }
 
   private createDepartment(caller: DemoUser, body: Body): DemoResponse {

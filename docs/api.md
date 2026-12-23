@@ -11,21 +11,34 @@ rejected request is a `400` whose body is the reason as a plain string.
 
 ## Accounts and access
 
-`POST /api/organizations` (body `{ "name", "code" }`, open/unauthenticated) creates an
-`Organization` — someone has to be able to stand up the first one before anyone can self-register
-a user into it. Like `/api/auth/register`, it's intentionally open with no invite/verification
-step; fine for local dev, not for a real deployment (see [Known issues](ROADMAP.md#known-issues)).
+`POST /api/organizations` (body `{ "name", "code", "email", "displayName", "password" }`, open)
+creates an `Organization` and its first Admin, in one transaction. It is open because someone has to
+be able to start; it gives no access to an organization that already exists.
 
-JWT bearer tokens, issued by `POST /api/auth/login`. `POST /api/auth/register` self-registers
-into an existing `OrganizationId` (passed as a string and parsed explicitly in `AuthEndpoints.cs`;
-a malformed GUID and an organization that doesn't exist are both a clean `400`) as an `Employee`
-(the only role self-registration can create). `GET /api/users?email=<email>` (`AdminOnly`) resolves
+Everyone else joins by invitation:
+
+- `POST /api/invitations` (`AdminOnly`, body `{ "email", "role" }`) returns a token once. Only its
+  SHA-256 hash is stored, it works once and for 7 days, and inviting the same email again replaces it.
+  Chronos sends no mail: the web app's `/invitations` page turns the token into a link,
+  `/register#<token>`, for the Admin to pass on. The token sits in the fragment, which browsers don't
+  send to servers.
+- `GET /api/invitations` (`AdminOnly`) lists the ones not used yet, expired ones included, without
+  their tokens. `DELETE /api/invitations/{id}` (`AdminOnly`) withdraws one.
+- `POST /api/auth/invitation` (open, body `{ "token" }`) returns the organization's name and the email
+  the invitation is for, which the join page shows.
+- `POST /api/auth/register` (open, body `{ "invitationToken", "displayName", "password" }`) creates the
+  account. The organization, email and role are the ones the Admin chose.
+
+An unknown, used, withdrawn or expired token gets the same `400`. Inviting someone who already has an
+account in the caller's organization is refused; an account in another organization isn't mentioned to
+the Admin, and joining fails instead, because an email can have only one account.
+
+`POST /api/auth/login` issues JWT bearer tokens. `GET /api/users?email=<email>` (`AdminOnly`) resolves
 an email to that user's id/role/department within the caller's own org — the id the endpoints
 below need, without direct DB access. `PATCH /api/users/{id}/role` (`AdminOnly` policy,
 body `{ "role": "Approver" }`) promotes/demotes a user within the caller's own organization — see
-`PromoteUserRoleCommandHandler`; it's currently the only path to an Approver/Admin account besides
-direct DB writes, which is also how an organization gets its first Admin. Passwords are hashed with PBKDF2-SHA256 (`Pbkdf2PasswordHasher`, BCL only, no
-extra dependency).
+`PromoteUserRoleCommandHandler`. Passwords are hashed with PBKDF2-SHA256 (`Pbkdf2PasswordHasher`, BCL
+only, no extra dependency).
 
 `GET /api/users/me/rights` returns the caller's granular permission codes, resolved from a
 `Right`/`RoleRight` mapping table (`Chronos.Domain.Users`) seeded per `UserRole`
@@ -56,7 +69,7 @@ fixed, non-secret dev/test value. Any other environment must supply it out-of-ba
 user-secrets set Jwt:SigningKey <value>` locally, a `Jwt__SigningKey` environment variable or Key
 Vault reference in real deployments); `Program.cs` fails fast at startup if it's missing.
 
-The [roadmap](ROADMAP.md) lists the known gaps (refresh tokens, open registration, cross-org
+The [roadmap](ROADMAP.md) lists the known gaps (refresh tokens, who may create an organization, cross-org
 visibility).
 
 Frontend: `AuthService` holds the session as a signal (persisted to `localStorage`), `authInterceptor`

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { AuthService } from './auth.service';
 
 const activeSession = {
@@ -53,6 +53,19 @@ describe('AuthService', () => {
     const service = TestBed.inject(AuthService); // first injection here reads the stored session
 
     expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('enters with a new account, or leaves it at the login page if that fails', () => {
+    const service = TestBed.inject(AuthService);
+    const navigate = jest.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+
+    service.enter({ email: 'luca@example.com', password: 'secret' }, '/invitations');
+    httpMock.expectOne('/api/auth/login').flush(null, { status: 500, statusText: 'Server Error' });
+    service.enter({ email: 'luca@example.com', password: 'secret' }, '/invitations');
+    httpMock.expectOne('/api/auth/login').flush(activeSession);
+
+    expect(navigate.mock.calls).toEqual([['/login'], ['/invitations']]);
+    expect(service.isAuthenticated()).toBe(true);
   });
 
   it('logout clears the session and stored data', () => {

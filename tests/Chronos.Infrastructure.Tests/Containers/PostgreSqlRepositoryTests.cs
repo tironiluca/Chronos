@@ -80,4 +80,34 @@ public class PostgreSqlRepositoryTests : IClassFixture<PostgreSqlContainerFixtur
 
         found.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task InvitationRepository_ReplacingAnInvitation_InOneSave_KeepsOnlyTheNewOne_OnPostgreSql()
+    {
+        var repository = new InvitationRepository(_context);
+        var organizationId = Guid.NewGuid();
+        var expiresAtUtc = new DateTime(2026, 1, 8, 12, 0, 0, DateTimeKind.Utc);
+        var first = new Invitation(organizationId, "bea@example.com", UserRole.Employee, $"first-{organizationId:N}", expiresAtUtc);
+        await repository.AddAsync(first);
+        await repository.SaveChangesAsync();
+
+        repository.Remove(first);
+        await repository.AddAsync(new Invitation(organizationId, "bea@example.com", UserRole.Approver, $"second-{organizationId:N}", expiresAtUtc));
+        await repository.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var open = await repository.GetByOrganizationAsync(organizationId);
+        open.Should().ContainSingle(i => i.Role == UserRole.Approver).Which.ExpiresAtUtc.Should().Be(expiresAtUtc).And.BeIn(DateTimeKind.Utc);
+    }
+
+    // Supabase would otherwise serve the table to anyone with the project's anon key.
+    [Fact]
+    public async Task Invitations_HasRowLevelSecurity_AfterMigrating()
+    {
+        var enabled = await _context.Database
+            .SqlQueryRaw<bool>("""SELECT relrowsecurity AS "Value" FROM pg_class WHERE relname = 'Invitations'""")
+            .SingleAsync();
+
+        enabled.Should().BeTrue();
+    }
 }

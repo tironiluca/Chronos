@@ -28,7 +28,7 @@ import { AuthService } from '../../core/auth/auth.service';
           <p class="error">{{ error() }}</p>
         }
         <div class="auth-footer">
-          <p>New here? <a routerLink="/register">Create an account</a></p>
+          <p>New here? Open the invitation link from your organization&rsquo;s Admin.</p>
           <p>Setting up a team? <a routerLink="/register-organization">Register your organization</a></p>
         </div>
       </form>

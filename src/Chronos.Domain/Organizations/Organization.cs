@@ -2,7 +2,7 @@ using Chronos.Domain.Common;
 
 namespace Chronos.Domain.Organizations;
 
-// A single company within the intra-group (e.g. Sealed Air Rho, Sealed Air Simpsonville).
+// A single company within the intra-group.
 public class Organization : Entity
 {
     public string Name { get; private set; } = default!;

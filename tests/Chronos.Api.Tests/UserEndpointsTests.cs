@@ -26,14 +26,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task ChangeRole_AsAdmin_PromotesUserInSameOrganization()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = "promote-me@example.com",
-            DisplayName = "Promote Me",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var userId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
+        var userId = await AuthTestHelper.SeedUserAsync(_factory, organizationId, "promote-me@example.com", "Promote Me");
 
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "admin-1@example.com"));
 
@@ -46,7 +39,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task ChangeRole_AsPlainEmployee_ReturnsForbidden()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "employee-4@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "employee-4@example.com"));
 
         var response = await _client.PatchAsJsonAsync($"/api/users/{Guid.NewGuid()}/role", new { Role = "Admin" });
 
@@ -56,14 +49,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task ChangeRole_AsAdmin_ForUserInAnotherOrganization_ReturnsBadRequest()
     {
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = await AuthTestHelper.CreateOrganizationAsync(_client),
-            Email = "other-org-user@example.com",
-            DisplayName = "Other Org User",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var userId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
+        var userId = await AuthTestHelper.SeedUserAsync(_factory, await AuthTestHelper.CreateOrganizationAsync(_client), "other-org-user@example.com", "Other Org User");
 
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "admin-2@example.com"));
 
@@ -76,14 +62,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task AssignDepartment_AsAdmin_AssignsUserToDepartmentInSameOrganization()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = "assign-dept-me@example.com",
-            DisplayName = "Assign Dept Me",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var userId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
+        var userId = await AuthTestHelper.SeedUserAsync(_factory, organizationId, "assign-dept-me@example.com", "Assign Dept Me");
 
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "admin-3@example.com"));
         var departmentResponse = await _client.PostAsJsonAsync("/api/departments", new { Name = "Engineering", Code = "ENG" });
@@ -98,7 +77,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task AssignDepartment_AsPlainEmployee_ReturnsForbidden()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "employee-5@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "employee-5@example.com"));
 
         var response = await _client.PatchAsJsonAsync($"/api/users/{Guid.NewGuid()}/department", new { DepartmentId = (Guid?)null });
 
@@ -109,14 +88,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task GetUserByEmail_AsAdmin_ReturnsTheUserInSameOrganization()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = "lookup-me@example.com",
-            DisplayName = "Lookup Me",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var userId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
+        var userId = await AuthTestHelper.SeedUserAsync(_factory, organizationId, "lookup-me@example.com", "Lookup Me");
 
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "admin-lookup-1@example.com"));
 
@@ -131,7 +103,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task GetUserByEmail_AsPlainEmployee_ReturnsForbidden()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "employee-6@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "employee-6@example.com"));
 
         var response = await _client.GetAsync("/api/users?email=employee-6@example.com");
 
@@ -141,7 +113,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task GetUserByEmail_ForUserInAnotherOrganization_ReturnsBadRequest()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "lookup-other-org@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "lookup-other-org@example.com"));
 
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "admin-lookup-2@example.com"));
         var response = await _client.GetAsync("/api/users?email=lookup-other-org@example.com");
@@ -153,14 +125,7 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task AssignDepartment_WithDepartmentInAnotherOrganization_ReturnsBadRequest()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        var registerResponse = await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = "assign-dept-cross-org@example.com",
-            DisplayName = "Assign Dept Cross Org",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        var userId = await registerResponse.Content.ReadFromJsonAsync<Guid>();
+        var userId = await AuthTestHelper.SeedUserAsync(_factory, organizationId, "assign-dept-cross-org@example.com", "Assign Dept Cross Org");
 
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "admin-4@example.com"));
         var departmentResponse = await _client.PostAsJsonAsync("/api/departments", new { Name = "Other Org Dept", Code = "OOD" });
@@ -176,23 +141,16 @@ public class UserEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task GetDirectory_AsPlainEmployee_ListsOnlyOwnOrganization_WithoutEmailOrRole()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "directory-outsider@example.com");
-        await _client.PostAsJsonAsync("/api/auth/register", new
-        {
-            OrganizationId = organizationId,
-            Email = "directory-colleague@example.com",
-            DisplayName = "Colleague",
-            Password = AuthTestHelper.DefaultPassword
-        });
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "directory-employee@example.com"));
+        await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "directory-outsider@example.com");
+        await AuthTestHelper.SeedUserAsync(_factory, organizationId, "directory-colleague@example.com", "Colleague");
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "directory-employee@example.com"));
 
         var response = await _client.GetAsync("/api/users/directory");
         var json = await response.Content.ReadAsStringAsync();
         var body = await response.Content.ReadFromJsonAsync<List<DirectoryEntryResponse>>();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        body.Should().HaveCount(2);
-        body!.Should().Contain(e => e.DisplayName == "Colleague");
+        body!.Select(e => e.DisplayName).Should().BeEquivalentTo("Founder", "Colleague", "Test Employee");
         json.Should().NotContain("@example.com").And.NotContain("\"role\"");
     }
 

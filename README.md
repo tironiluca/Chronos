@@ -46,13 +46,13 @@ dotnet run --project src/Chronos.Api
 cd frontend/chronos-web && npm install && npm start
 ```
 
-Register an organization, then create an account in it with the organization's id.
-[Development](docs/development.md) covers the first Admin, the other databases and the tests, and
+Register an organization: you become its first Admin, and invite the others with a link.
+[Development](docs/development.md) covers the other databases and the tests, and
 [deployment](docs/deployment.md) a setup on Vercel and Supabase.
 
-> [!WARNING]
-> Registration is open: anyone who can reach a deployment can create an organization or an account.
-> Read the [known issues](docs/ROADMAP.md#known-issues) before you put it on the public internet.
+> [!NOTE]
+> Joining an organization takes an invitation, but anyone who can reach a deployment can create a new,
+> separate one. See the [known issues](docs/ROADMAP.md#known-issues).
 
 ## Learn and contribute
 

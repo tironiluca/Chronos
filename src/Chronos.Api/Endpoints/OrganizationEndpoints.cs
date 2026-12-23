@@ -9,12 +9,11 @@ public static class OrganizationEndpoints
     {
         var group = app.MapGroup("/api/organizations").WithTags("Organizations");
 
-        // Open, like /api/auth/register -- someone has to be able to stand up the first
-        // organization before anyone can self-register a user into it. A real deployment should
-        // gate this the same way registration would need to be gated (see AuthEndpoints).
+        // Open: someone has to be able to start. It only creates a new, empty organization with the
+        // caller as its Admin; joining an existing one takes an invitation (see InvitationEndpoints).
         group.MapPost("/", async (RegisterOrganizationBody body, ISender sender) =>
         {
-            var command = new RegisterOrganizationCommand(body.Name, body.Code);
+            var command = new RegisterOrganizationCommand(body.Name, body.Code, body.Email, body.DisplayName, body.Password);
             var result = await sender.Send(command);
             return result.IsSuccess
                 ? Results.Created($"/api/organizations/{result.Value}", result.Value)
@@ -22,5 +21,5 @@ public static class OrganizationEndpoints
         }).ReturnsCreated();
     }
 
-    public record RegisterOrganizationBody(string Name, string Code);
+    public record RegisterOrganizationBody(string Name, string Code, string Email, string DisplayName, string Password);
 }

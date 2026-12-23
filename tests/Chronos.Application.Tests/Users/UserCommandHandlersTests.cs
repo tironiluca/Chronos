@@ -1,10 +1,8 @@
 using Chronos.Application.Common;
-using Chronos.Application.Organizations;
 using Chronos.Application.Users;
 using Chronos.Application.Users.Commands.Login;
 using Chronos.Application.Users.Commands.PromoteUserRole;
 using Chronos.Application.Users.Commands.RegisterUser;
-using Chronos.Domain.Organizations;
 using Chronos.Domain.Users;
 using FluentAssertions;
 using NSubstitute;
@@ -14,61 +12,62 @@ namespace Chronos.Application.Tests.Users;
 
 public class RegisterUserCommandHandlerTests
 {
-    private readonly Organization _organization = new("Acme", "ACME");
-    private readonly IOrganizationRepository _organizationRepository = Substitute.For<IOrganizationRepository>();
+    private const string Token = "token";
+    private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
+    private readonly IInvitationRepository _invitationRepository = Substitute.For<IInvitationRepository>();
+    private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
 
-    public RegisterUserCommandHandlerTests()
+    private Task<Result<Guid>> RegisterAsync() =>
+        new RegisterUserCommandHandler(_userRepository, _invitationRepository, _passwordHasher)
+            .Handle(new RegisterUserCommand(Token, "Luca", "SuperSecret1"), CancellationToken.None);
+
+    private Invitation Invite(DateTime expiresAtUtc)
     {
-        _organizationRepository.GetByIdAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(_organization);
+        var invitation = new Invitation(Guid.NewGuid(), "luca@example.com", UserRole.Approver, InvitationToken.Hash(Token), expiresAtUtc);
+        _invitationRepository.GetByTokenHashAsync(InvitationToken.Hash(Token), Arg.Any<CancellationToken>()).Returns(invitation);
+        return invitation;
     }
 
     [Fact]
-    public async Task Handle_WithUnknownOrganization_ReturnsFailureWithoutPersisting()
+    public async Task Handle_WithAnInvitation_CreatesTheInvitedUserAndUsesItUp()
     {
-        var userRepository = Substitute.For<IUserRepository>();
-        var handler = new RegisterUserCommandHandler(userRepository, _organizationRepository, Substitute.For<IPasswordHasher>());
+        var invitation = Invite(DateTime.UtcNow.AddDays(1));
+        _passwordHasher.Hash("SuperSecret1").Returns("hashed-value");
 
-        var result = await handler.Handle(
-            new RegisterUserCommand(Guid.NewGuid(), "luca@example.com", "Luca", "SuperSecret1"), CancellationToken.None);
-
-        result.IsSuccess.Should().BeFalse();
-        result.Error.Should().Contain("was not found");
-        await userRepository.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Handle_WithNewEmail_HashesPasswordAndPersistsUser()
-    {
-        var userRepository = Substitute.For<IUserRepository>();
-        userRepository.GetByEmailAsync("luca@example.com", Arg.Any<CancellationToken>()).Returns((User?)null);
-        var passwordHasher = Substitute.For<IPasswordHasher>();
-        passwordHasher.Hash("SuperSecret1").Returns("hashed-value");
-        var handler = new RegisterUserCommandHandler(userRepository, _organizationRepository, passwordHasher);
-
-        var result = await handler.Handle(
-            new RegisterUserCommand(_organization.Id, "luca@example.com", "Luca", "SuperSecret1"), CancellationToken.None);
+        var result = await RegisterAsync();
 
         result.IsSuccess.Should().BeTrue();
-        await userRepository.Received(1).AddAsync(
-            Arg.Is<User>(u => u.Email == "luca@example.com" && u.PasswordHash == "hashed-value" && u.Role == UserRole.Employee),
+        await _userRepository.Received(1).AddAsync(
+            Arg.Is<User>(u => u.OrganizationId == invitation.OrganizationId && u.Email == "luca@example.com"
+                && u.PasswordHash == "hashed-value" && u.Role == UserRole.Approver),
             Arg.Any<CancellationToken>());
+        _invitationRepository.Received(1).Remove(invitation);
+    }
+
+    [Fact]
+    public async Task Handle_WithAnUnknownOrExpiredInvitation_GivesTheSameAnswerWithoutPersisting()
+    {
+        var unknown = await RegisterAsync();
+        Invite(DateTime.UtcNow.AddMinutes(-1));
+        var expired = await RegisterAsync();
+
+        unknown.IsSuccess.Should().BeFalse();
+        expired.Error.Should().Be(unknown.Error);
+        await _userRepository.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task Handle_WithAlreadyRegisteredEmail_ReturnsFailureWithoutHashingPassword()
     {
-        var userRepository = Substitute.For<IUserRepository>();
-        userRepository.GetByEmailAsync("luca@example.com", Arg.Any<CancellationToken>())
+        Invite(DateTime.UtcNow.AddDays(1));
+        _userRepository.GetByEmailAsync("luca@example.com", Arg.Any<CancellationToken>())
             .Returns(new User(Guid.NewGuid(), "luca@example.com", "Luca", "existing-hash"));
-        var passwordHasher = Substitute.For<IPasswordHasher>();
-        var handler = new RegisterUserCommandHandler(userRepository, _organizationRepository, passwordHasher);
 
-        var result = await handler.Handle(
-            new RegisterUserCommand(_organization.Id, "luca@example.com", "Luca", "SuperSecret1"), CancellationToken.None);
+        var result = await RegisterAsync();
 
         result.IsSuccess.Should().BeFalse();
-        passwordHasher.DidNotReceive().Hash(Arg.Any<string>());
-        await userRepository.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
+        _passwordHasher.DidNotReceive().Hash(Arg.Any<string>());
+        await _userRepository.DidNotReceive().AddAsync(Arg.Any<User>(), Arg.Any<CancellationToken>());
     }
 }
 

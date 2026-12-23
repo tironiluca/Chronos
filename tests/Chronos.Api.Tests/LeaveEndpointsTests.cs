@@ -25,7 +25,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     [Fact]
     public async Task PostLeaveRequest_WithValidPayload_ReturnsCreated()
     {
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), "employee-1@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "employee-1@example.com"));
 
         var response = await _client.PostAsJsonAsync("/api/leave-requests", new
         {
@@ -41,7 +41,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task Approve_AsPlainEmployee_ReturnsForbidden()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "employee-2@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "employee-2@example.com"));
         var createResponse = await _client.PostAsJsonAsync("/api/leave-requests", new
         {
             Type = "SickLeave",
@@ -59,7 +59,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task ApproveThenApproveAgain_SecondCallReturnsBadRequest()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "employee-3@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "employee-3@example.com"));
         var createResponse = await _client.PostAsJsonAsync("/api/leave-requests", new
         {
             Type = "SickLeave",
@@ -83,7 +83,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
         var orgA = await AuthTestHelper.CreateOrganizationAsync(_client);
         var orgB = await AuthTestHelper.CreateOrganizationAsync(_client);
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, orgA, "org-a-user@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, orgA, "org-a-user@example.com"));
         await _client.PostAsJsonAsync("/api/leave-requests", new
         {
             Type = "Unpaid",
@@ -91,7 +91,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
             EndDate = new DateOnly(2026, 5, 2)
         });
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, orgB, "org-b-user@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, orgB, "org-b-user@example.com"));
         await _client.PostAsJsonAsync("/api/leave-requests", new
         {
             Type = "Unpaid",
@@ -110,7 +110,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     public async Task GetLeaveRequests_ShowsColleaguesRequestsOnlyToReviewers()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "private-requester@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "private-requester@example.com"));
         var createResponse = await _client.PostAsJsonAsync("/api/leave-requests", new
         {
             Type = "SickLeave",
@@ -119,7 +119,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
         });
         var leaveRequestId = await createResponse.Content.ReadFromJsonAsync<Guid>();
 
-        UseToken(await AuthTestHelper.RegisterAndLoginAsync(_client, organizationId, "private-colleague@example.com"));
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, organizationId, "private-colleague@example.com"));
         var seenByColleague = await _client.GetFromJsonAsync<List<LeaveResponse>>("/api/leave-requests");
         UseToken(await AuthTestHelper.SeedAndLoginAsAdminAsync(_factory, _client, organizationId, "private-admin@example.com"));
         var seenByAdmin = await _client.GetFromJsonAsync<List<LeaveResponse>>("/api/leave-requests");
@@ -136,7 +136,7 @@ public class LeaveEndpointsTests : IClassFixture<WebApplicationFactory<Program>>
     [InlineData("cancel")]
     public async Task ReviewAction_ByAdminOfAnotherOrganization_ReturnsBadRequestAndLeavesRequestPending(string action)
     {
-        var requesterToken = await AuthTestHelper.RegisterAndLoginAsync(_client, await AuthTestHelper.CreateOrganizationAsync(_client), $"{action}-victim@example.com");
+        var requesterToken = await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), $"{action}-victim@example.com");
         UseToken(requesterToken);
         var createResponse = await _client.PostAsJsonAsync("/api/leave-requests", new
         {

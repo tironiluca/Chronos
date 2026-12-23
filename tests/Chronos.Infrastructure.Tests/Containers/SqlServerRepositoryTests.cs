@@ -80,4 +80,23 @@ public class SqlServerRepositoryTests : IClassFixture<SqlServerContainerFixture>
 
         found.Should().NotBeNull();
     }
+
+    [Fact]
+    public async Task InvitationRepository_ReplacingAnInvitation_InOneSave_KeepsOnlyTheNewOne_OnSqlServer()
+    {
+        var repository = new InvitationRepository(_context);
+        var organizationId = Guid.NewGuid();
+        var expiresAtUtc = new DateTime(2026, 1, 8, 12, 0, 0, DateTimeKind.Utc);
+        var first = new Invitation(organizationId, "bea@example.com", UserRole.Employee, $"first-{organizationId:N}", expiresAtUtc);
+        await repository.AddAsync(first);
+        await repository.SaveChangesAsync();
+
+        repository.Remove(first);
+        await repository.AddAsync(new Invitation(organizationId, "bea@example.com", UserRole.Approver, $"second-{organizationId:N}", expiresAtUtc));
+        await repository.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var open = await repository.GetByOrganizationAsync(organizationId);
+        open.Should().ContainSingle(i => i.Role == UserRole.Approver).Which.ExpiresAtUtc.Should().Be(expiresAtUtc).And.BeIn(DateTimeKind.Utc);
+    }
 }

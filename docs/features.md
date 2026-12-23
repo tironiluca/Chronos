@@ -54,9 +54,13 @@ Departments can be nested, and a person belongs to at most one.
 | Request leave, cancel their own | ✓ | ✓ | ✓ |
 | See, approve and reject everyone's leave | | ✓ | ✓ |
 | Cancel anyone's pending request | | | ✓ |
-| Create departments, set roles and departments | | | ✓ |
+| Invite people, create departments, set roles and departments | | | ✓ |
 
-Setting a person's role or department is only possible [through the API](api.md#accounts-and-access)
+Whoever registers an organization is its first Admin. Everyone else joins with a personal link that an
+Admin creates on the *Invitations* page, choosing the person's role, and sends to them. The link works
+once, for 7 days, and can be withdrawn.
+
+Changing a person's role or department later is only possible [through the API](api.md#accounts-and-access)
 so far.
 
 ## Screenshots

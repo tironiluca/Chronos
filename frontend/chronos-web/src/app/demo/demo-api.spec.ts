@@ -1,4 +1,5 @@
 import { DemoApi } from './demo-api';
+import { CreatedInvitationDto, InvitationDto } from '../core/api/invitation.model';
 import { DemoState, createDemoState } from './demo-data';
 import { LeaveRequestDto } from '../core/api/leave.model';
 import { ProjectDto } from '../core/api/project.model';
@@ -60,6 +61,22 @@ describe('demo', () => {
       status: 400,
       body: 'Only a Pending request can be rejected. Current status: Approved.'
     });
+  });
+
+  it('lets only an Admin invite, once per person', () => {
+    const emails = () => call<InvitationDto[]>('ada', 'GET', '/api/invitations').body.map((invitation) => invitation.email);
+
+    expect(call('ben', 'GET', '/api/invitations').status).toBe(403);
+    expect(call('ben', 'POST', '/api/invitations', { email: 'jon@example.com', role: 'Admin' }).status).toBe(403);
+    expect(call('ada', 'POST', '/api/invitations', { email: 'Cleo@example.com', role: 'Employee' })).toEqual({
+      status: 400,
+      body: "'cleo@example.com' already belongs to your organization."
+    });
+    const { body } = call<CreatedInvitationDto>('ada', 'POST', '/api/invitations', { email: 'Iris@example.com', role: 'Approver' });
+    expect(body.token).toBeTruthy();
+    expect(emails()).toEqual(['iris@example.com']);
+    expect(call('ada', 'DELETE', `/api/invitations/${body.id}`).status).toBe(204);
+    expect(emails()).toEqual([]);
   });
 
   it('has no password to change, and says so', () => {

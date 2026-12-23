@@ -1,5 +1,6 @@
 import { BoardDetailDto } from '../core/api/board.model';
 import { DepartmentDto } from '../core/api/department.model';
+import { InvitationDto } from '../core/api/invitation.model';
 import { LeaveRequestDto, LeaveStatus, LeaveType } from '../core/api/leave.model';
 import { GanttTaskDto, ProjectDto } from '../core/api/project.model';
 import { UserDirectoryEntryDto } from '../core/api/user.model';
@@ -19,6 +20,7 @@ export interface DemoState {
   projects: ProjectDto[];
   boards: BoardDetailDto[];
   leaveRequests: LeaveRequestDto[];
+  invitations: InvitationDto[];
 }
 
 const DAY_MS = 86_400_000;
@@ -108,7 +110,11 @@ export function createDemoState(today: string): DemoState {
     leave('hugo', 'Compensatory', on(1, 1), on(1, 1), 'Cancelled')
   ].map((request, i) => ({ ...request, id: `leave-${i + 1}` }));
 
-  return { users, departments, projects, boards, leaveRequests };
+  const invitations: InvitationDto[] = [
+    { id: 'inv-iris', email: 'iris@example.com', role: 'Employee', expiresAtUtc: `${on(1, 1)}T12:00:00Z` }
+  ];
+
+  return { users, departments, projects, boards, leaveRequests, invitations };
 }
 
 function user(id: string, displayName: string, role: UserRole, departmentId: string): DemoUser {

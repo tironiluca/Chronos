@@ -117,6 +117,7 @@ app.MapProjectEndpoints();
 app.MapKanbanEndpoints();
 app.MapLeaveEndpoints();
 app.MapUserEndpoints();
+app.MapInvitationEndpoints();
 app.MapResourceAvailabilityEndpoints();
 
 app.Run();
