@@ -140,9 +140,15 @@ test('a new organization can sign up, invite a colleague, plan a project, track 
   await test.step('close a project, which only an Admin can delete', async () => {
     await page.getByRole('button', { name: 'Edit project' }).click();
     await page.getByLabel('Project name').fill('Line 3 rebuild');
-    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('L3U — Line 3 rebuild');
+    await page.getByLabel('Starts on').fill('2026-01-05');
+    await page.getByRole('button', { name: 'Save date' }).click();
+    await expect(page.locator('.page-subtitle')).toContainText(/starts (5 Jan|Jan 5),? 2026/);
     await page.getByRole('button', { name: 'Start project' }).click();
+    await page.getByRole('button', { name: 'Put on hold' }).click();
+    await expect(page.locator('.page-subtitle')).toContainText('On hold');
+    await page.getByRole('button', { name: 'Resume project' }).click();
     await page.getByRole('button', { name: 'Complete project' }).click();
     await expect(page.locator('.page-subtitle')).toContainText('Completed');
     await expect(page.getByRole('button', { name: 'Reopen project' })).toBeVisible();

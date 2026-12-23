@@ -25,6 +25,16 @@ describe('ProjectsPageComponent', () => {
     expect(hrefs).toContain('/projects/p1/gantt');
   });
 
+  it('shows the status in words', () => {
+    const { fixture } = setup(createFakeProjectService([makeProject({ id: 'p1', status: 'OnHold' }), makeProject({ id: 'p2', status: 'Cancelled' })]));
+
+    const badges = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.badge'));
+    expect(badges.map((badge) => [badge.textContent, badge.className])).toEqual([
+      ['On hold', 'badge badge-onhold'],
+      ['Cancelled', 'badge badge-cancelled']
+    ]);
+  });
+
   it('creates a project and reloads the list', () => {
     const { fixture, fakeService } = setup();
     fixture.componentInstance['name'].set('Packaging Line');

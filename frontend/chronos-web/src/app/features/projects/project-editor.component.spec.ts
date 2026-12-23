@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { ProjectEditorComponent } from './project-editor.component';
-import { ProjectDto } from '../../core/api/project.model';
+import { ProjectDto, ProjectStatus } from '../../core/api/project.model';
 import { makeProject, makeTask } from '../../testing/fake-project-service';
 
 const task = makeTask({ id: 't1', startDate: '2026-01-05', endDate: '2026-01-10' });
+
+const END = 'div.row input[type=date]';
 
 describe('ProjectEditorComponent', () => {
   beforeEach(() => jest.useFakeTimers({ now: new Date(2026, 2, 31, 12) }));
@@ -16,9 +18,9 @@ describe('ProjectEditorComponent', () => {
     const events: unknown[] = [];
     const editor = fixture.componentInstance;
     editor.rename.subscribe((change) => events.push(change));
-    editor.activate.subscribe(() => events.push('activate'));
+    editor.startDateChange.subscribe((date) => events.push(`start ${date}`));
+    editor.statusChange.subscribe((action) => events.push(action));
     editor.complete.subscribe((date) => events.push(`complete ${date}`));
-    editor.reopen.subscribe(() => events.push('reopen'));
     editor.delete.subscribe(() => events.push('delete'));
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
@@ -59,31 +61,54 @@ describe('ProjectEditorComponent', () => {
     expect(element.querySelector<HTMLInputElement>('input[maxlength="20"]')!.value).toBe('NEW');
   });
 
-  it('offers the one step that follows from the status', () => {
-    const planned = setup({ status: 'Planned' });
-    expect(planned.button('Complete project')).toBeUndefined();
-    planned.button('Start project')!.click();
-    expect(planned.events).toEqual(['activate']);
+  it.each<[ProjectStatus, [label: string, event: string][]]>([
+    ['Planned', [['Start project', 'activate'], ['Cancel project', 'cancel']]],
+    ['Active', [['Complete project', 'complete 2026-03-31'], ['Put on hold', 'hold'], ['Cancel project', 'cancel']]],
+    ['OnHold', [['Resume project', 'reopen'], ['Cancel project', 'cancel']]],
+    ['Completed', [['Reopen project', 'reopen']]],
+    ['Cancelled', [['Reopen project', 'reopen']]]
+  ])('offers only the steps that follow from %s', (status, steps) => {
+    const { element, events } = setup({ status, endDate: status === 'Completed' ? '2026-03-20' : null });
 
-    const completed = setup({ status: 'Completed', endDate: '2026-03-20' });
-    expect(completed.element.textContent).toMatch(/Completed on .*2026/);
-    completed.button('Reopen project')!.click();
-    expect(completed.events).toEqual(['reopen']);
+    const buttons = Array.from(element.querySelectorAll<HTMLButtonElement>('button:not([type=submit])'));
+    buttons.forEach((button) => button.click());
+
+    expect(buttons.map((button) => button.textContent!.trim())).toEqual(steps.map(([label]) => label));
+    expect(events).toEqual(steps.map(([, event]) => event));
+  });
+
+  it('says when it was completed', () => {
+    expect(setup({ status: 'Completed', endDate: '2026-03-20' }).element.textContent).toMatch(/Completed on .*2026/);
+  });
+
+  it('saves another start date, not after the end, and says that the tasks stay', () => {
+    const { element, events, button, type } = setup({ status: 'Completed', startDate: '2026-01-05', endDate: '2026-03-20', tasks: [task] });
+    expect(element.textContent).toContain('The tasks keep their dates.');
+    for (const refused of ['2026-01-05', '', '2026-03-21']) {
+      type('.date input', refused);
+      expect(button('Save date')!.disabled).toBe(true);
+    }
+
+    type('.date input', '2026-03-20');
+    button('Save date')!.click();
+
+    expect(events).toEqual(['start 2026-03-20']);
+    expect(setup().element.textContent).not.toContain('keep their dates');
   });
 
   it('completes on today unless another day is picked, never before the start', () => {
     const { events, button, type } = setup({ status: 'Active' });
     button('Complete project')!.click();
-    type('input[type=date]', '2026-03-20');
+    type(END, '2026-03-20');
     button('Complete project')!.click();
-    type('input[type=date]', '2025-12-31');
+    type(END, '2025-12-31');
     expect(button('Complete project')!.disabled).toBe(true);
-    type('input[type=date]', '');
+    type(END, '');
     expect(button('Complete project')!.disabled).toBe(true);
     expect(events).toEqual(['complete 2026-03-31', 'complete 2026-03-20']);
 
     const future = setup({ status: 'Active', startDate: '2026-06-01' });
-    expect(future.element.querySelector<HTMLInputElement>('input[type=date]')!.value).toBe('2026-06-01');
+    expect(future.element.querySelector<HTMLInputElement>(END)!.value).toBe('2026-06-01');
   });
 
   it('lets only an Admin delete, and says what goes and what stays', () => {

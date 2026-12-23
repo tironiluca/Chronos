@@ -3,12 +3,14 @@ import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { formatDate } from '../../shared/format';
 import { AuthService } from '../../core/auth/auth.service';
+import { ProjectAction } from '../../core/api/project.model';
 import { ProjectService } from '../../core/api/project.service';
 import { BoardService } from '../../core/api/board.service';
 import { UserService } from '../../core/api/user.service';
 import { GanttChartComponent, GanttDateChange, GanttProgressChange } from './gantt-chart.component';
 import { GanttTaskEditorComponent, TaskDependencyDraft } from './gantt-task-editor.component';
 import { ProjectEditorComponent, ProjectNameChange } from '../projects/project-editor.component';
+import { ProjectStatusComponent } from '../projects/project-status.component';
 import { Observable } from 'rxjs';
 import { errorMessage } from '../../shared/http-error';
 
@@ -18,7 +20,7 @@ import { errorMessage } from '../../shared/http-error';
 // to this project (Board.ProjectId), and each board links back here.
 @Component({
   selector: 'chronos-project-gantt-page',
-  imports: [GanttChartComponent, GanttTaskEditorComponent, ProjectEditorComponent, RouterLink, IconComponent],
+  imports: [GanttChartComponent, GanttTaskEditorComponent, ProjectEditorComponent, ProjectStatusComponent, RouterLink, IconComponent],
   template: `
     <div class="page">
       @if (resource.isLoading() && !resource.value()) {
@@ -33,7 +35,7 @@ import { errorMessage } from '../../shared/http-error';
             <a class="back-link" routerLink="/projects"><chronos-icon name="chevron-left" [size]="16" /> All projects</a>
             <h1>{{ project.code }} — {{ project.name }}</h1>
             <p class="page-subtitle">
-              <span [class]="'badge badge-' + project.status.toLowerCase()">{{ project.status }}</span>
+              <chronos-project-status [status]="project.status" />
               {{ project.tasks.length }} {{ project.tasks.length === 1 ? 'task' : 'tasks' }} · starts {{ dateLabel(project.startDate) }}
               @if (project.endDate) { · ended {{ dateLabel(project.endDate) }} }
             </p>
@@ -57,9 +59,9 @@ import { errorMessage } from '../../shared/http-error';
             [canDelete]="authService.hasRole('Admin')"
             [error]="projectError()"
             (rename)="renameProject(project.id, $event)"
-            (activate)="activateProject(project.id)"
+            (startDateChange)="changeProjectStartDate(project.id, $event)"
+            (statusChange)="changeProjectStatus(project.id, $event)"
             (complete)="completeProject(project.id, $event)"
-            (reopen)="reopenProject(project.id)"
             (delete)="deleteProject(project.id)" />
         }
 
@@ -229,16 +231,16 @@ export class ProjectGanttPageComponent {
     this.mutate(this.projectService.rename(projectId, change), 'Could not rename project.', this.projectError);
   }
 
-  activateProject(projectId: string): void {
-    this.mutate(this.projectService.activate(projectId), 'Could not start project.', this.projectError);
+  changeProjectStartDate(projectId: string, startDate: string): void {
+    this.mutate(this.projectService.changeStartDate(projectId, { startDate }), 'Could not change the start date.', this.projectError);
+  }
+
+  changeProjectStatus(projectId: string, action: ProjectAction): void {
+    this.mutate(this.projectService.changeStatus(projectId, action), 'Could not change the status.', this.projectError);
   }
 
   completeProject(projectId: string, endDate: string): void {
     this.mutate(this.projectService.complete(projectId, { endDate }), 'Could not complete project.', this.projectError);
-  }
-
-  reopenProject(projectId: string): void {
-    this.mutate(this.projectService.reopen(projectId), 'Could not reopen project.', this.projectError);
   }
 
   deleteProject(projectId: string): void {

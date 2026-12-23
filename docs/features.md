@@ -16,9 +16,11 @@ its Gantt chart and, below it, the tasks in order of start date.
   stay without the link.
 - Dependencies inform, they don't enforce: dragging a bar on the chart takes its dependent tasks
   along, while changing dates in the list moves that task only.
-- *Edit project* changes the name and the code, which is unique in the organization.
-- A project goes from *Planned* to *Active* to *Completed*, with the day it ended, and can be reopened. The
-  status only informs: tasks can still be edited in a completed project.
+- *Edit project* changes the name, the code, which is unique in the organization, and the start date. The
+  tasks keep their dates.
+- A project goes from *Planned* to *Active* to *Completed*, with the day it ended. An active one can be put
+  on hold, and any that isn't completed can be cancelled. Resuming or reopening makes it active again,
+  even if it was only planned before. The status only informs: tasks can be edited in any of them.
 - Only an Admin can delete a project. Its tasks go with it and can't be brought back; its boards stay, on
   their own.
 

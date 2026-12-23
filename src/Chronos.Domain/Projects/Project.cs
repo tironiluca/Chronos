@@ -43,6 +43,15 @@ public class Project : AggregateRoot
         Code = code.ToUpperInvariant();
     }
 
+    // The tasks keep their dates: they aren't bound to the project's.
+    public void ChangeStartDate(DateOnly startDate)
+    {
+        if (startDate > EndDate)
+            throw new InvalidOperationException($"The project ended on {EndDate:yyyy-MM-dd}, so it cannot start on {startDate:yyyy-MM-dd}.");
+
+        StartDate = startDate;
+    }
+
     public GanttTask AddTask(string name, DateOnly startDate, DateOnly endDate, Guid? parentTaskId = null)
     {
         var task = new GanttTask(Id, name, startDate, endDate, parentTaskId);
@@ -112,6 +121,14 @@ public class Project : AggregateRoot
         Status = ProjectStatus.Active;
     }
 
+    public void PutOnHold()
+    {
+        if (Status != ProjectStatus.Active)
+            throw new InvalidOperationException($"Only an Active project can be put on hold. Current status: {Status}.");
+
+        Status = ProjectStatus.OnHold;
+    }
+
     public void Complete(DateOnly endDate)
     {
         if (Status != ProjectStatus.Active)
@@ -123,11 +140,19 @@ public class Project : AggregateRoot
         EndDate = endDate;
     }
 
-    // For one completed by mistake, or that turns out not to be over.
+    public void Cancel()
+    {
+        if (Status is not (ProjectStatus.Planned or ProjectStatus.Active or ProjectStatus.OnHold))
+            throw new InvalidOperationException($"Only a Planned, Active or OnHold project can be cancelled. Current status: {Status}.");
+
+        Status = ProjectStatus.Cancelled;
+    }
+
+    // Back to Active, also from Cancelled for one that was only planned: what it was isn't kept.
     public void Reopen()
     {
-        if (Status != ProjectStatus.Completed)
-            throw new InvalidOperationException($"Only a Completed project can be reopened. Current status: {Status}.");
+        if (Status is not (ProjectStatus.OnHold or ProjectStatus.Completed or ProjectStatus.Cancelled))
+            throw new InvalidOperationException($"Only an OnHold, Completed or Cancelled project can be reopened. Current status: {Status}.");
 
         Status = ProjectStatus.Active;
         EndDate = null;

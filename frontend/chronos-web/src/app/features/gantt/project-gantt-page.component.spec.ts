@@ -238,19 +238,19 @@ describe('ProjectGanttPageComponent', () => {
     return fixture.debugElement.query(By.directive(ProjectEditorComponent)).componentInstance as ProjectEditorComponent;
   }
 
-  it('renames, starts, completes and reopens the project, reloading it each time', () => {
+  it('saves each change of the project and loads it again', () => {
     const { fixture, fakeProjectService } = setup();
     const editor = openEditor(fixture);
 
     editor.rename.emit({ name: 'Line 4', code: 'L4U' });
-    editor.activate.emit();
+    editor.startDateChange.emit('2026-02-01');
+    editor.statusChange.emit('hold');
     editor.complete.emit('2026-03-31');
-    editor.reopen.emit();
 
     expect(fakeProjectService.rename).toHaveBeenCalledWith('p1', { name: 'Line 4', code: 'L4U' });
-    expect(fakeProjectService.activate).toHaveBeenCalledWith('p1');
+    expect(fakeProjectService.changeStartDate).toHaveBeenCalledWith('p1', { startDate: '2026-02-01' });
+    expect(fakeProjectService.changeStatus).toHaveBeenCalledWith('p1', 'hold');
     expect(fakeProjectService.complete).toHaveBeenCalledWith('p1', { endDate: '2026-03-31' });
-    expect(fakeProjectService.reopen).toHaveBeenCalledWith('p1');
     expect(fakeProjectService.projectReload).toHaveBeenCalledTimes(4);
   });
 

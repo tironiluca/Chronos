@@ -20,8 +20,6 @@ Nothing is decided yet. The candidates are under *Not started*.
 
 ## Not started
 
-- Changing a project's start date, and putting one on hold or cancelling it (`ProjectStatus` has both,
-  nothing sets them).
 - frappe-gantt from 0.6 to 1.4 or later, once 1.4 (December 2026) has settled. Not to a version in
   between: 0.9 has other file names, so the build fails, and 1.2.2 saves the end of some tasks a day
   early when they are dragged in the week view (61 days long, for one; 1.3 has the same code). From

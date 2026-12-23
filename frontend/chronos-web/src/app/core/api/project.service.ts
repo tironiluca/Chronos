@@ -4,9 +4,11 @@ import { apiResource } from './api-resource';
 import {
   AddGanttTaskDependencyPayload,
   AssignGanttTaskUserPayload,
+  ChangeProjectStartDatePayload,
   CompleteProjectPayload,
   CreateGanttTaskPayload,
   CreateProjectPayload,
+  ProjectAction,
   ProjectDto,
   RenameGanttTaskPayload,
   RenameProjectPayload,
@@ -41,16 +43,17 @@ export class ProjectService {
     return this.http.patch<void>(`/api/projects/${projectId}/name`, payload);
   }
 
-  activate(projectId: string) {
-    return this.http.post<void>(`/api/projects/${projectId}/activate`, null);
+  // Its tasks keep their dates.
+  changeStartDate(projectId: string, payload: ChangeProjectStartDatePayload) {
+    return this.http.patch<void>(`/api/projects/${projectId}/start-date`, payload);
+  }
+
+  changeStatus(projectId: string, action: ProjectAction) {
+    return this.http.post<void>(`/api/projects/${projectId}/${action}`, null);
   }
 
   complete(projectId: string, payload: CompleteProjectPayload) {
     return this.http.post<void>(`/api/projects/${projectId}/complete`, payload);
-  }
-
-  reopen(projectId: string) {
-    return this.http.post<void>(`/api/projects/${projectId}/reopen`, null);
   }
 
   // Admins only. Its tasks go with it; its boards stay, and stand alone.

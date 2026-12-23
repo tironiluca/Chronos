@@ -1,7 +1,7 @@
 import { BoardDetailDto, KanbanCardDto, KanbanColumnDto } from '../core/api/board.model';
 import { CreatedInvitationDto, InvitationDto } from '../core/api/invitation.model';
 import { GroupLeaveDto, LeaveRequestDto, OrganizationLeaveDto } from '../core/api/leave.model';
-import { GanttTaskDto, ProjectDto } from '../core/api/project.model';
+import { GanttTaskDto, ProjectDto, ProjectStatus } from '../core/api/project.model';
 import { ResourceAvailabilityDto } from '../core/api/resource-availability.model';
 import { LoginResult } from '../core/auth/auth.model';
 import { OrganizationRegistrationDto } from '../core/organizations/organization.model';
@@ -38,6 +38,14 @@ const forbidden = (): DemoResponse => ({ status: 403, body: null });
 
 // Thrown by the lookups below and turned into the API's 400 + plain string body.
 class Rejected extends Error {}
+
+const STATUS_CHANGES: Record<string, [from: ProjectStatus[], to: ProjectStatus, rule: string]> = {
+  activate: [['Planned'], 'Active', 'Only a Planned project can be activated.'],
+  hold: [['Active'], 'OnHold', 'Only an Active project can be put on hold.'],
+  complete: [['Active'], 'Completed', 'Only an Active project can be completed.'],
+  cancel: [['Planned', 'Active', 'OnHold'], 'Cancelled', 'Only a Planned, Active or OnHold project can be cancelled.'],
+  reopen: [['OnHold', 'Completed', 'Cancelled'], 'Active', 'Only an OnHold, Completed or Cancelled project can be reopened.']
+};
 
 function found<T>(item: T | undefined, what: string, id: unknown): T {
   if (item === undefined) throw new Rejected(`${what} '${id}' was not found.`);
@@ -87,7 +95,9 @@ export class DemoApi {
     ['POST', /^\/api\/projects$/, (_caller, _ids, { body }) => this.createProject(body as Body)],
     ['GET', /^\/api\/projects\/([^/]+)$/, (_caller, [id]) => ok(this.project(id))],
     ['PATCH', /^\/api\/projects\/([^/]+)\/name$/, (_caller, [id], { body }) => this.renameProject(this.project(id), body as Body)],
-    ['POST', /^\/api\/projects\/([^/]+)\/(activate|complete|reopen)$/, (_caller, [id, action], { body }) =>
+    ['PATCH', /^\/api\/projects\/([^/]+)\/start-date$/, (_caller, [id], { body }) =>
+      this.changeStartDate(this.project(id), text(body as Body, 'startDate', 'Start Date'))],
+    ['POST', /^\/api\/projects\/([^/]+)\/(activate|hold|complete|cancel|reopen)$/, (_caller, [id, action], { body }) =>
       this.setProjectStatus(this.project(id), action, body as Body | null)],
     ['DELETE', /^\/api\/projects\/([^/]+)$/, (caller, [id]) => (caller.role === 'Admin' ? this.deleteProject(this.project(id)) : forbidden())],
     ['POST', /^\/api\/projects\/([^/]+)\/tasks$/, (_caller, [id], { body }) => this.createTask(this.project(id), body as Body)],
@@ -285,13 +295,16 @@ export class DemoApi {
     return noContent();
   }
 
+  private changeStartDate(project: ProjectDto, startDate: string): DemoResponse {
+    if (project.endDate && startDate > project.endDate)
+      throw new Rejected(`The project ended on ${project.endDate}, so it cannot start on ${startDate}.`);
+    project.startDate = startDate;
+    return noContent();
+  }
+
   private setProjectStatus(project: ProjectDto, action: string, body: Body | null): DemoResponse {
-    const [from, to, rule] = {
-      activate: ['Planned', 'Active', 'Only a Planned project can be activated.'],
-      complete: ['Active', 'Completed', 'Only an Active project can be completed.'],
-      reopen: ['Completed', 'Active', 'Only a Completed project can be reopened.']
-    }[action]!;
-    if (project.status !== from) throw new Rejected(`${rule} Current status: ${project.status}.`);
+    const [from, to, rule] = STATUS_CHANGES[action];
+    if (!from.includes(project.status)) throw new Rejected(`${rule} Current status: ${project.status}.`);
     const endDate = action === 'complete' ? String(body?.['endDate'] ?? '') : null;
     if (endDate !== null && endDate < project.startDate)
       throw new Rejected(`The project starts on ${project.startDate}, so it cannot end on ${endDate}.`);

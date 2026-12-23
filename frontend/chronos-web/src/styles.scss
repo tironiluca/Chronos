@@ -755,7 +755,8 @@ button[type='submit'],
   display: none;
 }
 
-.badge-pending {
+.badge-pending,
+.badge-onhold {
   background: var(--color-warning-bg);
   color: var(--color-warning);
 }

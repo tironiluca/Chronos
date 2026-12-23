@@ -254,6 +254,9 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
             await _client.PostAsync($"/api/projects/{projectId}/activate", null),
             await _client.PostAsJsonAsync($"/api/projects/{projectId}/complete", new { EndDate = "2026-03-31" }),
             await _client.PostAsync($"/api/projects/{projectId}/reopen", null),
+            await _client.PostAsync($"/api/projects/{projectId}/hold", null),
+            await _client.PostAsync($"/api/projects/{projectId}/cancel", null),
+            await _client.PatchAsJsonAsync($"/api/projects/{projectId}/start-date", new { StartDate = "2026-02-01" }),
             await _client.DeleteAsync($"/api/projects/{projectId}")
         })
         {
@@ -263,6 +266,36 @@ public class ProjectEndpointsTests : IClassFixture<WebApplicationFactory<Program
 
         _client.DefaultRequestHeaders.Authorization = owner;
         var project = await GetProjectAsync(projectId);
-        (project.GetProperty("name").GetString(), project.GetProperty("status").GetString()).Should().Be(("Lien 3", "Planned"));
+        (project.GetProperty("name").GetString(), project.GetProperty("status").GetString(), project.GetProperty("startDate").GetString())
+            .Should().Be(("Lien 3", "Planned", "2026-01-05"));
+    }
+
+    [Fact]
+    public async Task HoldCancelAndStartDate_ChangeTheProject_AndRefuseWhatDoesNotFit()
+    {
+        await AuthenticateAsync(await AuthTestHelper.CreateOrganizationAsync(_client), "project-pauser@example.com");
+        var projectId = await CreateNamedProjectAsync();
+        async Task<string?> StatusAfterAsync(string action, HttpStatusCode expected = HttpStatusCode.NoContent)
+        {
+            (await _client.PostAsync($"/api/projects/{projectId}/{action}", null)).StatusCode.Should().Be(expected, action);
+            return (await GetProjectAsync(projectId)).GetProperty("status").GetString();
+        }
+        Task<HttpResponseMessage> StartOnAsync(object body) => _client.PatchAsJsonAsync($"/api/projects/{projectId}/start-date", body);
+
+        (await StatusAfterAsync("hold", HttpStatusCode.BadRequest)).Should().Be("Planned");
+        (await StatusAfterAsync("activate")).Should().Be("Active");
+        (await StatusAfterAsync("hold")).Should().Be("OnHold");
+        (await StatusAfterAsync("reopen")).Should().Be("Active");
+        (await StatusAfterAsync("cancel")).Should().Be("Cancelled");
+        (await StatusAfterAsync("cancel", HttpStatusCode.BadRequest)).Should().Be("Cancelled");
+        (await StatusAfterAsync("reopen")).Should().Be("Active");
+
+        (await StartOnAsync(new { StartDate = "2026-02-01" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await StartOnAsync(new { })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await _client.PostAsJsonAsync($"/api/projects/{projectId}/complete", new { EndDate = "2026-03-31" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var refused = await StartOnAsync(new { StartDate = "2026-04-01" });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadFromJsonAsync<string>()).Should().Be("The project ended on 2026-03-31, so it cannot start on 2026-04-01.");
+        (await GetProjectAsync(projectId)).GetProperty("startDate").GetString().Should().Be("2026-02-01");
     }
 }

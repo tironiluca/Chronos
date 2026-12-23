@@ -5,13 +5,14 @@ import { ProjectDto } from '../../core/api/project.model';
 import { ProjectService } from '../../core/api/project.service';
 import { todayIso } from '../../shared/format';
 import { errorMessage } from '../../shared/http-error';
+import { ProjectStatusComponent } from './project-status.component';
 
 // Routed at /projects (see app.routes.ts), behind authGuard. Entry point to each project's
 // Gantt page -- before this there was no UI route that led to /projects/:id/gantt at all.
 // Creation has no extra policy server-side (same as ProjectEndpoints).
 @Component({
   selector: 'chronos-projects-page',
-  imports: [RouterLink, IconComponent],
+  imports: [RouterLink, IconComponent, ProjectStatusComponent],
   template: `
     <div class="page">
       <header class="page-header">
@@ -62,7 +63,7 @@ import { errorMessage } from '../../shared/http-error';
           <a class="project-card" [routerLink]="['/projects', project.id, 'gantt']">
             <div class="project-card-top">
               <span class="project-code">{{ project.code }}</span>
-              <span class="badge" [class]="'badge badge-' + project.status.toLowerCase()">{{ project.status }}</span>
+              <chronos-project-status [status]="project.status" />
             </div>
             <span class="project-name">{{ project.name }}</span>
             <div class="progress" [attr.aria-label]="progressOf(project) + '% complete'">

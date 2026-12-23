@@ -208,6 +208,27 @@ describe('demo', () => {
     expect(board().columns.flatMap((column) => column.cards).filter((card) => card.ganttTaskId)).toEqual([]);
   });
 
+  it('puts a project on hold, cancels it and changes its start like the API', () => {
+    const url = '/api/projects/prj-whm';
+    const project = () => call<ProjectDto>('cleo', 'GET', url).body;
+    const change = (action: string) => call('cleo', 'POST', `${url}/${action}`);
+    const startOn = (startDate: string) => call('cleo', 'PATCH', `${url}/start-date`, { startDate });
+
+    expect(change('hold').body).toBe('Only an Active project can be put on hold. Current status: Planned.');
+    const seen = ['activate', 'hold', 'reopen', 'cancel'].map((action) => [change(action).status, project().status]);
+    expect(seen).toEqual([[204, 'Active'], [204, 'OnHold'], [204, 'Active'], [204, 'Cancelled']]);
+    expect(change('cancel').body).toBe('Only a Planned, Active or OnHold project can be cancelled. Current status: Cancelled.');
+    expect(change('reopen').status).toBe(204);
+    expect(change('reopen').body).toBe('Only an OnHold, Completed or Cancelled project can be reopened. Current status: Active.');
+
+    const tasks = project().tasks;
+    expect(startOn('2026-01-05').status).toBe(204);
+    expect(project()).toMatchObject({ startDate: '2026-01-05', tasks });
+    call('cleo', 'POST', `${url}/complete`, { endDate: '2027-06-30' });
+    expect(startOn('2027-07-01')).toEqual({ status: 400, body: 'The project ended on 2027-06-30, so it cannot start on 2027-07-01.' });
+    expect(startOn('').status).toBe(400);
+  });
+
   it('filters availability by department, including what is under it, and by project', () => {
     const rows = (query: string) =>
       call<ResourceAvailabilityDto[]>('cleo', 'GET', `/api/resources/availability?from=2026-12-01&to=2026-12-31${query}`).body;
