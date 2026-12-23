@@ -12,7 +12,9 @@ the root `vercel.json`:
 - `api`: the ASP.NET Core API as a **container** (`src/Dockerfile`). Vercel uses the Dockerfile's
   own directory as the build context, which is why it sits in `src/` and not in `Chronos.Api/`. It binds `$PORT` and defaults to `ASPNETCORE_ENVIRONMENT=Production` and
   `DatabaseProvider=PostgreSql`.
-- Rewrites: `/api/*` → `api`, everything else → `web`. Same origin, so CORS isn't involved.
+- Rewrites: `/api/*` → `api`, everything else → `web`. Same origin, so CORS isn't involved. Keep it that
+  way on another host, and use HTTPS: the cookie that keeps people signed in needs both, and without it
+  they have to log in every 15 minutes.
 - `regions: ["fra1"]` keeps the API next to the database.
 
 Database: Supabase project `chronos` (eu-central-1). The schema was created from this repo's
@@ -53,8 +55,9 @@ To add an organization later, set it to `true` and redeploy, then close it again
 Rotating secrets:
 - **DB password**: run `ALTER ROLE chronos_api PASSWORD '<new>';`, then update
   `ConnectionStrings__PostgreSql` in Vercel and redeploy.
-- **JWT key**: replace `Jwt__SigningKey` and redeploy. Existing tokens stop validating, so users
-  have to log in again.
+- **JWT key**: replace `Jwt__SigningKey` and redeploy. Existing tokens stop validating and are renewed
+  with the new key, so nobody has to log in again. To sign everyone out, also empty the `UserSessions`
+  table.
 
 `GET /api/health` (no auth) returns `{"status":"ok","database":"ok"}` once both secrets are
 right. New deployment URLs sit behind Vercel Authentication (the project default) until a

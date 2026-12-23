@@ -22,6 +22,8 @@ the same pull request as the change.
   hasn't joined yet.
 - A setting that stops new organizations from being created, for a deployment that has all of its own
   (`Registration:AllowNewOrganizations`, [deployment.md](docs/deployment.md#vercel-and-supabase)).
+- You stay signed in for 14 days from your last visit, instead of being logged out after an hour. Logging
+  out reaches every open tab.
 - A page to change your password, next to *Log out*.
 - The end-to-end test runs on every pull request.
 - A favicon.
@@ -33,6 +35,8 @@ the same pull request as the change.
   database.
 
 ### Security
+- Logging out ends the session on the server too, and changing your password ends the ones on your other
+  devices. A new role takes effect within 15 minutes, without logging in again.
 - Joining an organization takes an invitation from one of its Admins. Before, anyone who knew its id
   could create an account in it.
 

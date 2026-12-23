@@ -3,4 +3,4 @@ using MediatR;
 
 namespace Chronos.Application.Users.Commands.Login;
 
-public record LoginCommand(string Email, string Password) : IRequest<Result<LoginResultDto>>;
+public record LoginCommand(string Email, string Password) : IRequest<Result<SessionDto>>;

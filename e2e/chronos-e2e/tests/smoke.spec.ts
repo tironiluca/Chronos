@@ -94,6 +94,23 @@ test('a new organization can sign up, invite a colleague, plan a project, track 
     await expect(done.locator('.kanban-card')).toContainText('Order parts');
   });
 
+  await test.step('an expired token is renewed without anyone noticing, and logging out reaches every tab', async () => {
+    await admin.goto('/leave');
+    await admin.evaluate(() => {
+      const session = JSON.parse(localStorage.getItem('chronos.session')!);
+      localStorage.setItem('chronos.session', JSON.stringify({ ...session, token: 'expired', expiresAtUtc: '2020-01-01T00:00:00Z' }));
+    });
+    await admin.reload();
+    await expect(admin.locator('.leave-row')).toContainText('Approved');
+
+    const secondTab = await admin.context().newPage();
+    await secondTab.goto('/projects');
+    await secondTab.getByRole('button', { name: 'Log out' }).click();
+    await admin.waitForURL('**/login');
+    await secondTab.waitForLoadState('networkidle');
+    expect((await admin.request.post('/api/auth/refresh')).status()).toBe(401);
+  });
+
   await test.step('change the password: still signed in, and the new one works', async () => {
     const newPassword = 'staple-battery-horse';
     await page.getByRole('link', { name: 'Change password' }).click();

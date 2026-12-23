@@ -43,7 +43,7 @@ export const DEMO_PROVIDERS: (Provider | EnvironmentProviders)[] = [
     const api = inject(DEMO_API);
     showDemoBox(auth, inject(Router), inject(DOCUMENT));
     // A returning visitor keeps the person they were, anyone else starts as the Admin.
-    if (!auth.isAuthenticated() || !api.userForToken(auth.token())) await firstValueFrom(signIn(auth, DEMO_USERS[0]));
+    await firstValueFrom(signIn(auth, api.userForToken(auth.token()) ?? DEMO_USERS[0]));
   })
 ];
 

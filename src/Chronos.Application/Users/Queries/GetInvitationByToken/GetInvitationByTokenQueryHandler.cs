@@ -18,7 +18,7 @@ public class GetInvitationByTokenQueryHandler : IRequestHandler<GetInvitationByT
 
     public async Task<Result<InvitationPreviewDto>> Handle(GetInvitationByTokenQuery request, CancellationToken cancellationToken)
     {
-        var invitation = await _invitationRepository.GetByTokenHashAsync(InvitationToken.Hash(request.Token), cancellationToken);
+        var invitation = await _invitationRepository.GetByTokenHashAsync(SecretToken.Hash(request.Token), cancellationToken);
         if (invitation is null || invitation.IsExpired(DateTime.UtcNow))
             return Result.Failure<InvitationPreviewDto>(RegisterUserCommandHandler.InvalidInvitation);
 

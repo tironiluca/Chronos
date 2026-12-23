@@ -23,7 +23,7 @@ public class RegisterUserCommandHandler : IRequestHandler<RegisterUserCommand, R
 
     public async Task<Result<Guid>> Handle(RegisterUserCommand request, CancellationToken cancellationToken)
     {
-        var invitation = await _invitationRepository.GetByTokenHashAsync(InvitationToken.Hash(request.InvitationToken), cancellationToken);
+        var invitation = await _invitationRepository.GetByTokenHashAsync(SecretToken.Hash(request.InvitationToken), cancellationToken);
         if (invitation is null || invitation.IsExpired(DateTime.UtcNow))
             return Result.Failure<Guid>(InvalidInvitation);
 
