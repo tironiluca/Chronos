@@ -28,6 +28,8 @@ export interface LoginResult {
   email: string;
   displayName: string;
   role: UserRole;
+  // Sees leave in every company, whatever the role in their own.
+  isGroupAdmin: boolean;
   token: string;
   expiresAtUtc: string;
 }

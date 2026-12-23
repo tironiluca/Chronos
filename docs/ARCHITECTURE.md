@@ -34,6 +34,10 @@ scripts/                         build-site.sh, the GitHub Pages site
 - **Identity comes from the token.** Endpoints read the organization, the requester and the approver
   from the JWT claims, never from the body. A handler that loads something by id checks its
   organization and answers another organization's id with the same "was not found" as a missing one.
+- **One query crosses organizations**: `GetGroupLeaveQuery`, behind the `GroupAdmin` policy and to read
+  only. `User.IsGroupAdmin` isn't a role, and no endpoint sets it: registering an organization makes
+  anyone an Admin, so if an Admin could hand it out, a stranger could give it to themselves. Another
+  view across companies uses the same permission.
 - **Invariants live in the domain.** An aggregate throws; its handler turns
   `InvalidOperationException`/`ArgumentException` into a failed `Result`, which the endpoint returns
   as a `400`. Checks that need the whole aggregate belong to its root: `Project.AddTaskDependency`

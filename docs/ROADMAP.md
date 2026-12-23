@@ -4,15 +4,14 @@ What is known to be missing and what comes next. What is done is in the
 [changelog](../CHANGELOG.md); how it works is in [api.md](api.md) and
 [ARCHITECTURE.md](ARCHITECTURE.md).
 
-## Next, in order
+## Next
 
-1. Cross-org Admin visibility for leave requests — worth solving once rather than building two
-   "who can see whose stuff" mechanisms.
+Nothing is decided yet. The candidates are under *Not started*.
 
 ## Known issues
 
-- Cross-org Admin visibility: every query (leave requests, role-promotion) is scoped to the
-  caller's own org, by design so far. No cross-org or cross-department aggregate view exists yet.
+- A group Admin sees leave across companies, but not availability, projects or boards. The permission
+  is given in the database ([deployment.md](deployment.md#group-admins)).
 - An email isn't verified: whoever holds an invitation link joins as the person it was made for.
 - An organization created before invitations existed (December 2026) may have no Admin. Its first one
   still takes a direct DB write (`Users.Role` = 2).

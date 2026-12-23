@@ -36,6 +36,7 @@ test('the landing page leads to the demo, the API reference and working images',
 const pages: [route: string, content: string][] = [
   ['leave', 'Request leave'],
   ['availability', 'Ada Keller'],
+  ['group-leave', 'Birch Logistics'],
   ['projects', 'Line 3 upgrade'],
   ['projects/prj-l3u/gantt', 'Commissioning tests'],
   ['boards', 'Panel 2 wiring'],
@@ -56,6 +57,7 @@ for (const [route, content] of pages) {
 test('what you see and may do follows the person you pick', async ({ page }) => {
   await page.goto('demo/#/leave');
   await expect(page.getByRole('button', { name: 'Approve' }).first()).toBeVisible();
+  await expect(page.locator('a[href$="/group-leave"]').first()).toBeAttached();
 
   const box = page.getByRole('complementary', { name: 'About this demo' });
   if (!(await box.getByLabel('Signed in as').isVisible())) await box.getByText('Demo', { exact: true }).click();
@@ -63,6 +65,7 @@ test('what you see and may do follows the person you pick', async ({ page }) => 
 
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Cancel' }).first()).toBeVisible();
+  await expect(page.locator('a[href$="/group-leave"]')).toHaveCount(0);
 });
 
 test('a change shows on other pages and is gone after a reload', async ({ page }) => {

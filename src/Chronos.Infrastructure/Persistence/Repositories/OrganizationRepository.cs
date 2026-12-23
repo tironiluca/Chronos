@@ -19,6 +19,9 @@ public class OrganizationRepository : IOrganizationRepository
     public Task<Organization?> GetByCodeAsync(string code, CancellationToken cancellationToken = default) =>
         _context.Organizations.FirstOrDefaultAsync(o => o.Code == code, cancellationToken);
 
+    public async Task<IReadOnlyList<Organization>> GetAllAsync(CancellationToken cancellationToken = default) =>
+        await _context.Organizations.ToListAsync(cancellationToken);
+
     public async Task AddAsync(Organization organization, CancellationToken cancellationToken = default) =>
         await _context.Organizations.AddAsync(organization, cancellationToken);
 

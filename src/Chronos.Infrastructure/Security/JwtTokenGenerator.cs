@@ -21,7 +21,7 @@ public class JwtTokenGenerator : IJwtTokenGenerator
     {
         var expiresAt = DateTime.UtcNow.AddMinutes(_options.ExpiryMinutes);
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Email, user.Email),
@@ -29,6 +29,8 @@ public class JwtTokenGenerator : IJwtTokenGenerator
             new Claim(ClaimTypes.Role, user.Role.ToString()),
             new Claim(ChronosClaimTypes.OrganizationId, user.OrganizationId.ToString())
         };
+        if (user.IsGroupAdmin)
+            claims.Add(new Claim(ChronosClaimTypes.GroupAdmin, "true"));
 
         var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey));
         var credentials = new SigningCredentials(signingKey, SecurityAlgorithms.HmacSha256);

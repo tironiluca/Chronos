@@ -1,23 +1,10 @@
+import { month } from '../../shared/month';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { Component, computed, inject, signal } from '@angular/core';
 import { DepartmentPickerComponent } from '../departments/department-picker.component';
 import { ProjectPickerComponent } from '../projects/project-picker.component';
 import { LeaveGridComponent } from './leave-grid.component';
 import { ResourceAvailabilityService } from '../../core/api/resource-availability.service';
-
-function isoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-// Month arithmetic is in UTC, but which month is "current" comes from the user's local date.
-function firstOfMonth(offsetMonths: number): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth() + offsetMonths, 1));
-}
-
-function lastOfMonth(monthStart: Date): Date {
-  return new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0));
-}
 
 // Routed at /availability (see app.routes.ts), behind authGuard. Cross-department: any
 // authenticated org member may query availability (see ResourceAvailabilityEndpoints), scoped
@@ -41,7 +28,7 @@ function lastOfMonth(monthStart: Date): Date {
       <div class="filters">
         <div class="stepper" role="group" aria-label="Month">
           <button type="button" aria-label="Previous month" (click)="shiftMonth(-1)"><chronos-icon name="chevron-left" /></button>
-          <span class="stepper-label">{{ monthLabel() }}</span>
+          <span class="stepper-label">{{ period().label }}</span>
           <button type="button" aria-label="Next month" (click)="shiftMonth(1)"><chronos-icon name="chevron-right" /></button>
         </div>
         <chronos-department-picker
@@ -69,7 +56,7 @@ function lastOfMonth(monthStart: Date): Date {
           }
         </div>
         <div class="table-scroll">
-          <chronos-leave-grid [availability]="rows()" [monthStart]="monthStartIso()" />
+          <chronos-leave-grid [availability]="rows()" [monthStart]="period().from" />
         </div>
       </section>
     </div>
@@ -116,19 +103,14 @@ export class AvailabilityCalendarPageComponent {
   protected readonly projectId = signal<string | null>(null);
   private readonly monthOffset = signal(0);
 
-  private readonly monthStart = computed(() => firstOfMonth(this.monthOffset()));
-  protected readonly monthStartIso = computed(() => isoDate(this.monthStart()));
-  private readonly monthEndIso = computed(() => isoDate(lastOfMonth(this.monthStart())));
-  protected readonly monthLabel = computed(() =>
-    this.monthStart().toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-  );
+  protected readonly period = computed(() => month(this.monthOffset()));
 
   private readonly availabilityService = inject(ResourceAvailabilityService);
   protected readonly resource = this.availabilityService.availabilityResource(() => ({
     departmentId: this.departmentId(),
     projectId: this.projectId(),
-    from: this.monthStartIso(),
-    to: this.monthEndIso()
+    from: this.period().from,
+    to: this.period().to
   }));
 
   protected readonly rows = computed(() => {

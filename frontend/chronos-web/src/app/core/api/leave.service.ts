@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { apiResource } from './api-resource';
-import { CreateLeaveRequestPayload, LeaveRequestDto } from './leave.model';
+import { CreateLeaveRequestPayload, LeaveRequestDto, OrganizationLeaveDto } from './leave.model';
 
 @Injectable({ providedIn: 'root' })
 export class LeaveService {
@@ -11,6 +11,11 @@ export class LeaveService {
   // decides from the JWT, so there is no parameter here to get wrong.
   leaveRequestsResource() {
     return apiResource<LeaveRequestDto[]>(() => '/api/leave-requests');
+  }
+
+  // Every company's, for a group Admin. The server refuses anyone else.
+  groupLeaveResource(period: () => { from: string; to: string }) {
+    return apiResource<OrganizationLeaveDto[]>(() => `/api/leave-requests/group?from=${period().from}&to=${period().to}`);
   }
 
   create(payload: CreateLeaveRequestPayload) {

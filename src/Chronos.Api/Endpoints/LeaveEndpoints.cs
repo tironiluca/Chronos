@@ -5,6 +5,7 @@ using Chronos.Application.Leave.Commands.ApproveLeaveRequest;
 using Chronos.Application.Leave.Commands.CancelLeaveRequest;
 using Chronos.Application.Leave.Commands.CreateLeaveRequest;
 using Chronos.Application.Leave.Commands.RejectLeaveRequest;
+using Chronos.Application.Leave.Queries.GetGroupLeave;
 using Chronos.Application.Leave.Queries.GetLeaveRequestsByOrganization;
 using Chronos.Application.Leave;
 using Chronos.Domain.Leave;
@@ -18,14 +19,20 @@ public static class LeaveEndpoints
         var group = app.MapGroup("/api/leave-requests").WithTags("Leave").RequireAuthorization();
 
         // Always the caller's own organization: all of it for Approvers/Admins, only their own
-        // requests for everyone else. Cross-org visibility for Admins is a documented follow-up,
-        // not done yet.
+        // requests for everyone else.
         group.MapGet("/", async (ClaimsPrincipal user, ISender sender) =>
         {
             var result = await sender.Send(new GetLeaveRequestsByOrganizationQuery(
                 user.GetOrganizationId(), user.GetUserId(), user.IsApproverOrAdmin()));
             return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
         }).ReturnsOk<IReadOnlyList<LeaveRequestDto>>();
+
+        // Every organization's, to read only: approving stays with each one's own Approvers and Admins.
+        group.MapGet("/group", async (DateOnly from, DateOnly to, ISender sender) =>
+        {
+            var result = await sender.Send(new GetGroupLeaveQuery(from, to));
+            return result.IsSuccess ? Results.Ok(result.Value) : Results.BadRequest(result.Error);
+        }).ReturnsOk<IReadOnlyList<OrganizationLeaveDto>>().RequireAuthorization("GroupAdmin");
 
         group.MapPost("/", async (CreateLeaveRequestBody body, ClaimsPrincipal user, ISender sender) =>
         {

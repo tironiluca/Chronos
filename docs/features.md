@@ -37,6 +37,11 @@ Vacation, sick leave, unpaid leave or compensatory time, for a range of days.
 - The requester, or an Admin, can cancel it while it is pending.
 - Employees see their own requests. Approvers and Admins see the whole organization's.
 
+*Group leave* shows a month of leave in every company, for one company or all of them: who, which kind,
+from when to when, and whether it is approved yet. Only a group Admin has this page. There is nothing to
+approve on it, that stays with each company's own Approvers and Admins, and rejected or cancelled
+requests aren't shown.
+
 ## Availability
 
 One row per person and one column per day of the month, marked where they are on approved leave.
@@ -45,20 +50,25 @@ keeps only the people with tasks or cards in it.
 
 ## Organizations and roles
 
-Each company in the group is an organization, and nobody reads or changes another one's data.
+Each company in the group is an organization, and nobody reads or changes another one's data. The one
+exception is a group Admin, who sees everyone's leave.
 Departments can be nested, and a person belongs to at most one.
 
 | | Employee | Approver | Admin |
 |---|:-:|:-:|:-:|
 | Projects, tasks, boards, cards | ✓ | ✓ | ✓ |
 | Request leave, cancel their own | ✓ | ✓ | ✓ |
-| See, approve and reject everyone's leave | | ✓ | ✓ |
+| See, approve and reject everyone's leave in their company | | ✓ | ✓ |
 | Cancel anyone's pending request | | | ✓ |
 | Invite people, create departments, set roles and departments | | | ✓ |
 
 Whoever registers an organization is its first Admin. Everyone else joins with a personal link that an
 Admin creates on the *Invitations* page, choosing the person's role, and sends to them. The link works
 once, for 7 days, and can be withdrawn.
+
+A group Admin is a person with an extra permission next to their role, which can be any of the three. Only
+whoever runs the deployment [gives it out](deployment.md#group-admins), because anyone who registers an
+organization is an Admin of it.
 
 Changing a person's role or department later is only possible [through the API](api.md#accounts-and-access)
 so far.

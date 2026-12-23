@@ -1,17 +1,19 @@
 import { BoardDetailDto } from '../core/api/board.model';
 import { DepartmentDto } from '../core/api/department.model';
 import { InvitationDto } from '../core/api/invitation.model';
-import { LeaveRequestDto, LeaveStatus, LeaveType } from '../core/api/leave.model';
+import { GroupLeaveDto, LeaveRequestDto, LeaveStatus, LeaveType, OrganizationLeaveDto } from '../core/api/leave.model';
 import { GanttTaskDto, ProjectDto } from '../core/api/project.model';
 import { UserDirectoryEntryDto } from '../core/api/user.model';
 import { UserRole } from '../core/auth/auth.model';
 import { isoDate, startOfIsoWeek } from '../features/projects/iso-week';
 
 export const DEMO_ORGANIZATION_ID = 'demo-org';
+export const DEMO_ORGANIZATION_NAME = 'Alder Machines';
 
 export interface DemoUser extends UserDirectoryEntryDto {
   email: string;
   role: UserRole;
+  isGroupAdmin: boolean;
 }
 
 export interface DemoState {
@@ -21,6 +23,8 @@ export interface DemoState {
   boards: BoardDetailDto[];
   leaveRequests: LeaveRequestDto[];
   invitations: InvitationDto[];
+  // The group's other companies, of which only a group Admin sees anything.
+  otherCompanies: OrganizationLeaveDto[];
 }
 
 const DAY_MS = 86_400_000;
@@ -114,11 +118,31 @@ export function createDemoState(today: string): DemoState {
     { id: 'inv-iris', email: 'iris@example.com', role: 'Employee', expiresAtUtc: `${on(1, 1)}T12:00:00Z` }
   ];
 
-  return { users, departments, projects, boards, leaveRequests, invitations };
+  const otherCompanies: OrganizationLeaveDto[] = [
+    company('Birch Logistics', [
+      away('Ines Duarte', 'Vacation', on(-1, 3), on(0, 3), 'Approved'),
+      away('Jonas Weber', 'SickLeave', on(0, 1), on(0, 2), 'Approved'),
+      away('Kaya Demir', 'Vacation', on(2, 1), on(3, 5), 'Pending')
+    ]),
+    company('Cedar Services', [
+      away('Lena Novak', 'Vacation', on(0, 2), on(1, 4), 'Approved'),
+      away('Marco Rinaldi', 'Compensatory', on(1, 5), on(1, 5), 'Pending')
+    ])
+  ];
+
+  return { users, departments, projects, boards, leaveRequests, invitations, otherCompanies };
 }
 
 function user(id: string, displayName: string, role: UserRole, departmentId: string): DemoUser {
-  return { id, displayName, role, departmentId, email: `${id}@example.com` };
+  return { id, displayName, role, isGroupAdmin: role === 'Admin', departmentId, email: `${id}@example.com` };
+}
+
+function company(organizationName: string, leave: Omit<GroupLeaveDto, 'id'>[]): OrganizationLeaveDto {
+  return { organizationId: organizationName, organizationName, leave: leave.map((entry, i) => ({ ...entry, id: `${organizationName}-${i}` })) };
+}
+
+function away(requesterName: string, type: LeaveType, startDate: string, endDate: string, status: LeaveStatus): Omit<GroupLeaveDto, 'id'> {
+  return { requesterName, type, startDate, endDate, status };
 }
 
 function department(id: string, name: string, code: string, parentDepartmentId: string | null): DepartmentDto {

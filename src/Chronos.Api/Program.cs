@@ -67,6 +67,9 @@ builder.Services.AddAuthorization(options =>
     // Role promotion/demotion is an Admin-only action.
     options.AddPolicy("AdminOnly", policy =>
         policy.RequireRole(nameof(UserRole.Admin)));
+
+    // Not a role: see User.IsGroupAdmin.
+    options.AddPolicy("GroupAdmin", policy => policy.RequireClaim(ChronosClaimTypes.GroupAdmin));
 });
 
 // Endpoint request/response records use enums (e.g. LeaveType) by their string name over the

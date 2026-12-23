@@ -30,6 +30,7 @@ export class AuthService {
   readonly email = computed(() => this.session()?.email ?? null);
   readonly displayName = computed(() => this.session()?.displayName ?? null);
   readonly role = computed<UserRole | null>(() => this.session()?.role ?? null);
+  readonly isGroupAdmin = computed(() => this.session()?.isGroupAdmin ?? false);
 
   constructor() {
     // Another tab renewed the token, logged out or signed in as someone else. The cookie behind the

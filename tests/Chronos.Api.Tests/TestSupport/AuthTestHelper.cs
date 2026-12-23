@@ -4,6 +4,7 @@ using Chronos.Application.Common;
 using Chronos.Domain.Users;
 using Chronos.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Chronos.Api.Tests.TestSupport;
@@ -62,6 +63,15 @@ public static class AuthTestHelper
     {
         await SeedUserAsync(factory, organizationId, email, "Test Admin", UserRole.Admin);
         return await LoginAsync(client, email);
+    }
+
+    // The way docs/deployment.md does it: the app itself has no way to make someone a group Admin.
+    public static async Task SetGroupAdminAsync(WebApplicationFactory<Program> factory, string email, bool isGroupAdmin = true)
+    {
+        using var scope = factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ChronosDbContext>();
+        await dbContext.Users.Where(u => u.Email == email)
+            .ExecuteUpdateAsync(update => update.SetProperty(u => u.IsGroupAdmin, isGroupAdmin));
     }
 
     public static async Task<string> LoginAsync(HttpClient client, string email)

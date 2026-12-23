@@ -26,6 +26,12 @@ public class LeaveRequestRepository : ILeaveRequestRepository
             .Where(l => l.OrganizationId == organizationId && l.RequesterId == requesterId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<LeaveRequest>> GetPendingOrApprovedAsync(DateOnly from, DateOnly to, CancellationToken cancellationToken = default) =>
+        await _context.LeaveRequests
+            .Where(l => l.StartDate <= to && l.EndDate >= from)
+            .Where(l => l.Status == LeaveStatus.Pending || l.Status == LeaveStatus.Approved)
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(LeaveRequest leaveRequest, CancellationToken cancellationToken = default) =>
         await _context.LeaveRequests.AddAsync(leaveRequest, cancellationToken);
 

@@ -52,7 +52,24 @@ deployment can create a new organization, separate from yours. Create yours firs
 an Admin who can log in, then set it and redeploy. People still join the existing ones by invitation.
 To add an organization later, set it to `true` and redeploy, then close it again.
 
-Rotating secrets:
+### Group Admins
+
+A group Admin sees the leave of every organization on the deployment, including the kind, such as sick
+leave. Nothing in the app gives this permission. Set it in the database, for example in the Supabase SQL
+editor, for someone who already has an account (emails are stored in lower case):
+
+```sql
+UPDATE "Users" SET "IsGroupAdmin" = true WHERE "Email" = 'name@example.com';
+
+-- Who has it now
+SELECT "Email", "DisplayName" FROM "Users" WHERE "IsGroupAdmin";
+```
+
+`false` takes it away again. On SQL Server and SQLite, write `1` and `0`, and `WHERE "IsGroupAdmin" = 1`.
+It takes effect within 15 minutes, or at the next login.
+
+### Rotating secrets
+
 - **DB password**: run `ALTER ROLE chronos_api PASSWORD '<new>';`, then update
   `ConnectionStrings__PostgreSql` in Vercel and redeploy.
 - **JWT key**: replace `Jwt__SigningKey` and redeploy. Existing tokens stop validating and are renewed

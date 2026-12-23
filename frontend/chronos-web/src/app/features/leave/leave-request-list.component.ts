@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Observable } from 'rxjs';
-import { LeaveRequestDto } from '../../core/api/leave.model';
+import { LeaveRequestDto, leaveTypeLabel } from '../../core/api/leave.model';
 import { LeaveService } from '../../core/api/leave.service';
 import { UserService } from '../../core/api/user.service';
 import { AuthService } from '../../core/auth/auth.service';
@@ -153,16 +153,7 @@ export class LeaveRequestListComponent {
     return request.requesterId === this.authService.userId() || this.authService.hasRole('Admin');
   }
 
-  private static readonly typeLabels: Record<string, string> = {
-    Vacation: 'Vacation',
-    SickLeave: 'Sick leave',
-    Unpaid: 'Unpaid leave',
-    Compensatory: 'Compensatory time'
-  };
-
-  protected typeLabel(type: string): string {
-    return LeaveRequestListComponent.typeLabels[type] ?? type;
-  }
+  protected readonly typeLabel = leaveTypeLabel;
 
   protected requesterName(request: LeaveRequestDto): string | undefined {
     return this.namesById().get(request.requesterId);
