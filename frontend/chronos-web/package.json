@@ -28,6 +28,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^22.0.0",
     "esbuild-register": "^3.6.0",
+    "fast-check": "^4.11.1",
     "jest": "^30.0.0",
     "jest-environment-jsdom": "^30.0.0",
     "jest-preset-angular": "^17.0.0",

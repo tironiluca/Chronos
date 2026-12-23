@@ -4,6 +4,7 @@
 
 [![CI](https://github.com/tironiluca/Chronos/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/tironiluca/Chronos/actions/workflows/ci.yml)
 [![Security](https://github.com/tironiluca/Chronos/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/tironiluca/Chronos/actions/workflows/security.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/tironiluca/Chronos/badge)](https://scorecard.dev/viewer/?uri=github.com/tironiluca/Chronos)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 Chronos plans work and people together. Tasks live on a Gantt chart and can be mirrored on a Kanban

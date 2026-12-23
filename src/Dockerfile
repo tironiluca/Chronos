@@ -1,7 +1,8 @@
 # Lives in src/ because Vercel (like `docker build .` here) uses the Dockerfile's own directory as the
 # build context: src/ holds exactly the four production projects, so tests and the frontend stay out
 # of the image. Local build: `docker build -t chronos-api src/`.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# The base images are pinned by digest; Dependabot proposes the new one when .NET is patched.
+FROM mcr.microsoft.com/dotnet/sdk:10.0@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e AS build
 WORKDIR /src
 
 # Restore against project files only, so source edits don't invalidate the restore layer.
@@ -14,7 +15,7 @@ RUN dotnet restore Chronos.Api/Chronos.Api.csproj
 COPY . .
 RUN dotnet publish Chronos.Api/Chronos.Api.csproj -c Release -o /app --no-restore /p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4
 WORKDIR /app
 COPY --from=build /app .
 

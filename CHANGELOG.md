@@ -23,6 +23,8 @@ the same pull request as the change.
 - A page to change your password, next to *Log out*.
 - The end-to-end test runs on every pull request.
 - A favicon.
+- An [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/tironiluca/Chronos) check with its
+  README badge. GitHub Actions and the API's base images are pinned to an exact commit or digest.
 
 ### Changed
 - Whoever registers an organization becomes its first Admin, which used to take a change in the
