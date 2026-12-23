@@ -16,7 +16,11 @@ its Gantt chart and, below it, the tasks in order of start date.
   stay without the link.
 - Dependencies inform, they don't enforce: dragging a bar on the chart takes its dependent tasks
   along, while changing dates in the list moves that task only.
-- A project's code is unique in the organization.
+- *Edit project* changes the name and the code, which is unique in the organization.
+- A project goes from *Planned* to *Active* to *Completed*, with the day it ended, and can be reopened. The
+  status only informs: tasks can still be edited in a completed project.
+- Only an Admin can delete a project. Its tasks go with it and can't be brought back; its boards stay, on
+  their own.
 
 ## Project load
 
@@ -62,6 +66,7 @@ Departments can be nested, and a person belongs to at most one.
 | | Employee | Approver | Admin |
 |---|:-:|:-:|:-:|
 | Projects, tasks, boards, cards | ✓ | ✓ | ✓ |
+| Delete a project | | | ✓ |
 | Request leave, cancel their own | ✓ | ✓ | ✓ |
 | See, approve and reject everyone's leave in their company | | ✓ | ✓ |
 | Cancel anyone's pending request | | | ✓ |

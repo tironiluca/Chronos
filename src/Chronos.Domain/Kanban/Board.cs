@@ -56,9 +56,20 @@ public class Board : AggregateRoot
     }
 
     // The task was deleted: its cards stay, without the link.
-    public void UnlinkTask(Guid ganttTaskId)
+    public void UnlinkTask(Guid ganttTaskId) => UnlinkTasks([ganttTaskId]);
+
+    // The project was deleted with its tasks: the board stays, and stands alone. taskIds because a
+    // card can point at a task without its board belonging to the task's project.
+    public void UnlinkProject(Guid projectId, IReadOnlyCollection<Guid> taskIds)
     {
-        foreach (var card in _columns.SelectMany(c => c.Cards).Where(c => c.GanttTaskId == ganttTaskId))
+        if (ProjectId == projectId)
+            ProjectId = null;
+        UnlinkTasks(taskIds);
+    }
+
+    private void UnlinkTasks(IReadOnlyCollection<Guid> taskIds)
+    {
+        foreach (var card in _columns.SelectMany(c => c.Cards).Where(c => c.GanttTaskId is { } id && taskIds.Contains(id)))
             card.UnlinkTask();
     }
 

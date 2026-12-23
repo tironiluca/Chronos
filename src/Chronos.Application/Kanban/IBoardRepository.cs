@@ -15,6 +15,9 @@ public interface IBoardRepository
     // The organization's boards with a card that points at this task, with their columns and cards.
     Task<IReadOnlyList<Board>> GetByLinkedTaskAsync(Guid organizationId, Guid ganttTaskId, CancellationToken cancellationToken = default);
 
+    // The organization's boards that belong to this project or have a card that points at one of its tasks.
+    Task<IReadOnlyList<Board>> GetByLinkedProjectAsync(Guid organizationId, Guid projectId, IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken = default);
+
     Task AddAsync(Board board, CancellationToken cancellationToken = default);
 
     // Call after adding a column to an already-persisted Board's Columns collection -- see

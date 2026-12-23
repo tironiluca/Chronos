@@ -174,4 +174,55 @@ public class ProjectTests
         project.Invoking(p => p.RemoveTask(Guid.NewGuid())).Should().Throw<InvalidOperationException>().WithMessage("*Task*not found*");
         project.Tasks.Should().HaveCount(3);
     }
+
+    private static Project NewProject() => new(Guid.NewGuid(), "Line 3 Upgrade", "L3U", new DateOnly(2026, 1, 5));
+
+    [Fact]
+    public void Rename_ChangesNameAndCode_AndRefusesEmptyOnes()
+    {
+        var project = NewProject();
+
+        project.Rename("Line 4 Upgrade", "l4u");
+
+        (project.Name, project.Code).Should().Be(("Line 4 Upgrade", "L4U"));
+        project.Invoking(p => p.Rename(" ", "L5U")).Should().Throw<ArgumentException>();
+        project.Invoking(p => p.Rename("Line 5 Upgrade", " ")).Should().Throw<ArgumentException>();
+        (project.Name, project.Code).Should().Be(("Line 4 Upgrade", "L4U"));
+    }
+
+    [Fact]
+    public void CompleteAndReopen_SetAndClearTheEndDate()
+    {
+        var project = NewProject();
+        project.Activate();
+
+        project.Complete(new DateOnly(2026, 3, 31));
+        (project.Status, project.EndDate).Should().Be((ProjectStatus.Completed, new DateOnly(2026, 3, 31)));
+
+        project.Reopen();
+        (project.Status, project.EndDate).Should().Be((ProjectStatus.Active, null));
+    }
+
+    [Fact]
+    public void Complete_BeforeItStarts_ThrowsAndLeavesItActive()
+    {
+        var project = NewProject();
+        project.Activate();
+
+        project.Invoking(p => p.Complete(new DateOnly(2026, 1, 4))).Should().Throw<InvalidOperationException>()
+            .WithMessage("The project starts on 2026-01-05, so it cannot end on 2026-01-04.");
+        project.Status.Should().Be(ProjectStatus.Active);
+
+        project.Complete(project.StartDate);
+        project.Status.Should().Be(ProjectStatus.Completed);
+    }
+
+    [Fact]
+    public void CompleteAndReopen_FromTheWrongStatus_Throw()
+    {
+        var project = NewProject();
+
+        project.Invoking(p => p.Complete(new DateOnly(2026, 3, 31))).Should().Throw<InvalidOperationException>().WithMessage("*Current status: Planned.");
+        project.Invoking(p => p.Reopen()).Should().Throw<InvalidOperationException>().WithMessage("*Current status: Planned.");
+    }
 }

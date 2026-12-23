@@ -31,6 +31,18 @@ public class Project : AggregateRoot
         Status = ProjectStatus.Planned;
     }
 
+    // Whether the code is free is the handler's check: it takes the organization's other projects.
+    public void Rename(string name, string code)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Project name is required.", nameof(name));
+        if (string.IsNullOrWhiteSpace(code))
+            throw new ArgumentException("Project code is required.", nameof(code));
+
+        Name = name;
+        Code = code.ToUpperInvariant();
+    }
+
     public GanttTask AddTask(string name, DateOnly startDate, DateOnly endDate, Guid? parentTaskId = null)
     {
         var task = new GanttTask(Id, name, startDate, endDate, parentTaskId);
@@ -104,8 +116,20 @@ public class Project : AggregateRoot
     {
         if (Status != ProjectStatus.Active)
             throw new InvalidOperationException($"Only an Active project can be completed. Current status: {Status}.");
+        if (endDate < StartDate)
+            throw new InvalidOperationException($"The project starts on {StartDate:yyyy-MM-dd}, so it cannot end on {endDate:yyyy-MM-dd}.");
 
         Status = ProjectStatus.Completed;
         EndDate = endDate;
+    }
+
+    // For one completed by mistake, or that turns out not to be over.
+    public void Reopen()
+    {
+        if (Status != ProjectStatus.Completed)
+            throw new InvalidOperationException($"Only a Completed project can be reopened. Current status: {Status}.");
+
+        Status = ProjectStatus.Active;
+        EndDate = null;
     }
 }

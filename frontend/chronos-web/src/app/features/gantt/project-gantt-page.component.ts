@@ -1,12 +1,14 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, WritableSignal, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { formatDate } from '../../shared/format';
+import { AuthService } from '../../core/auth/auth.service';
 import { ProjectService } from '../../core/api/project.service';
 import { BoardService } from '../../core/api/board.service';
 import { UserService } from '../../core/api/user.service';
 import { GanttChartComponent, GanttDateChange, GanttProgressChange } from './gantt-chart.component';
 import { GanttTaskEditorComponent, TaskDependencyDraft } from './gantt-task-editor.component';
+import { ProjectEditorComponent, ProjectNameChange } from '../projects/project-editor.component';
 import { Observable } from 'rxjs';
 import { errorMessage } from '../../shared/http-error';
 
@@ -16,7 +18,7 @@ import { errorMessage } from '../../shared/http-error';
 // to this project (Board.ProjectId), and each board links back here.
 @Component({
   selector: 'chronos-project-gantt-page',
-  imports: [GanttChartComponent, GanttTaskEditorComponent, RouterLink, IconComponent],
+  imports: [GanttChartComponent, GanttTaskEditorComponent, ProjectEditorComponent, RouterLink, IconComponent],
   template: `
     <div class="page">
       @if (resource.isLoading() && !resource.value()) {
@@ -30,16 +32,36 @@ import { errorMessage } from '../../shared/http-error';
           <div>
             <a class="back-link" routerLink="/projects"><chronos-icon name="chevron-left" [size]="16" /> All projects</a>
             <h1>{{ project.code }} — {{ project.name }}</h1>
-            <p class="page-subtitle">{{ project.tasks.length }} {{ project.tasks.length === 1 ? 'task' : 'tasks' }} · starts {{ startLabel(project.startDate) }}</p>
+            <p class="page-subtitle">
+              <span [class]="'badge badge-' + project.status.toLowerCase()">{{ project.status }}</span>
+              {{ project.tasks.length }} {{ project.tasks.length === 1 ? 'task' : 'tasks' }} · starts {{ dateLabel(project.startDate) }}
+              @if (project.endDate) { · ended {{ dateLabel(project.endDate) }} }
+            </p>
           </div>
-          @if (project.tasks.length > 0) {
-            <div class="page-actions">
+          <div class="page-actions">
+            <button type="button" [attr.aria-expanded]="showProjectForm()" (click)="showProjectForm.set(!showProjectForm())">
+              <chronos-icon [name]="showProjectForm() ? 'close' : 'edit'" [size]="17" /> Edit project
+            </button>
+            @if (project.tasks.length > 0) {
               <button type="button" class="btn-primary" [attr.aria-expanded]="showTaskForm()" (click)="showTaskForm.set(!showTaskForm())">
                 <chronos-icon [name]="showTaskForm() ? 'close' : 'plus'" [size]="17" /> New task
               </button>
-            </div>
-          }
+            }
+          </div>
         </header>
+
+        @if (showProjectForm()) {
+          <chronos-project-editor
+            [project]="project"
+            [boardCount]="linkedBoards().length"
+            [canDelete]="authService.hasRole('Admin')"
+            [error]="projectError()"
+            (rename)="renameProject(project.id, $event)"
+            (activate)="activateProject(project.id)"
+            (complete)="completeProject(project.id, $event)"
+            (reopen)="reopenProject(project.id)"
+            (delete)="deleteProject(project.id)" />
+        }
 
         @if (showTaskForm() || project.tasks.length === 0) {
         <section class="card">
@@ -169,6 +191,8 @@ import { errorMessage } from '../../shared/http-error';
 export class ProjectGanttPageComponent {
   projectId = input.required<string>();
 
+  protected readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly projectService = inject(ProjectService);
   private readonly boardService = inject(BoardService);
   private readonly userService = inject(UserService);
@@ -186,6 +210,9 @@ export class ProjectGanttPageComponent {
       (a, b) => a.startDate.localeCompare(b.startDate) || a.name.localeCompare(b.name)
     )
   );
+  // Per project: the router keeps this page when only the id in the address changes.
+  protected readonly showProjectForm = linkedSignal({ source: this.projectId, computation: () => false });
+  protected readonly projectError = linkedSignal<string, string | null>({ source: this.projectId, computation: () => null });
   protected readonly showTaskForm = signal(false);
   protected readonly taskName = signal('');
   protected readonly taskStart = signal('');
@@ -194,8 +221,32 @@ export class ProjectGanttPageComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly editError = signal<string | null>(null);
 
-  protected startLabel(iso: string): string {
+  protected dateLabel(iso: string): string {
     return formatDate(iso);
+  }
+
+  renameProject(projectId: string, change: ProjectNameChange): void {
+    this.mutate(this.projectService.rename(projectId, change), 'Could not rename project.', this.projectError);
+  }
+
+  activateProject(projectId: string): void {
+    this.mutate(this.projectService.activate(projectId), 'Could not start project.', this.projectError);
+  }
+
+  completeProject(projectId: string, endDate: string): void {
+    this.mutate(this.projectService.complete(projectId, { endDate }), 'Could not complete project.', this.projectError);
+  }
+
+  reopenProject(projectId: string): void {
+    this.mutate(this.projectService.reopen(projectId), 'Could not reopen project.', this.projectError);
+  }
+
+  deleteProject(projectId: string): void {
+    this.projectError.set(null);
+    this.projectService.delete(projectId).subscribe({
+      next: () => void this.router.navigate(['/projects']),
+      error: (err) => this.projectError.set(errorMessage(err, 'Could not delete project.'))
+    });
   }
 
   // userId null unassigns. Feeds the resource-availability view (AssignedTasks per user).
@@ -237,12 +288,12 @@ export class ProjectGanttPageComponent {
 
   // Reloads on failure too: a rejected chart drag must snap the bar back to the server's dates,
   // since Frappe has already moved it on screen.
-  private mutate(request: Observable<unknown>, fallbackError: string): void {
-    this.editError.set(null);
+  private mutate(request: Observable<unknown>, fallbackError: string, error: WritableSignal<string | null> = this.editError): void {
+    error.set(null);
     request.subscribe({
       next: () => this.resource.reload(),
       error: (err) => {
-        this.editError.set(errorMessage(err, fallbackError));
+        error.set(errorMessage(err, fallbackError));
         this.resource.reload();
       }
     });

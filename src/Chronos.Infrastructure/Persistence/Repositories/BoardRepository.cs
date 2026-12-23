@@ -38,6 +38,14 @@ public class BoardRepository : IBoardRepository
             .Where(b => b.OrganizationId == organizationId && b.Columns.Any(c => c.Cards.Any(card => card.GanttTaskId == ganttTaskId)))
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Board>> GetByLinkedProjectAsync(Guid organizationId, Guid projectId, IReadOnlyCollection<Guid> taskIds, CancellationToken cancellationToken = default) =>
+        await _context.Boards
+            .Include(b => b.Columns)
+            .ThenInclude(c => c.Cards)
+            .Where(b => b.OrganizationId == organizationId
+                && (b.ProjectId == projectId || b.Columns.Any(c => c.Cards.Any(card => card.GanttTaskId != null && taskIds.Contains(card.GanttTaskId.Value)))))
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(Board board, CancellationToken cancellationToken = default) =>
         await _context.Boards.AddAsync(board, cancellationToken);
 

@@ -28,6 +28,15 @@ export interface CreateProjectPayload {
   startDate: string; // ISO date
 }
 
+export interface RenameProjectPayload {
+  name: string;
+  code: string;
+}
+
+export interface CompleteProjectPayload {
+  endDate: string; // ISO date
+}
+
 export interface AssignGanttTaskUserPayload {
   userId: string | null;
 }
