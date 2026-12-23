@@ -33,6 +33,9 @@ the same pull request as the change.
 ### Changed
 - Whoever registers an organization becomes its first Admin, which used to take a change in the
   database.
+- Vercel deploys only `main` and branches named `preview/…`, so that previews no longer use up the plan's
+  daily deployments and hold back production
+  ([deployment.md](docs/deployment.md#vercel-and-supabase)).
 
 ### Security
 - Logging out ends the session on the server too, and changing your password ends the ones on your other
