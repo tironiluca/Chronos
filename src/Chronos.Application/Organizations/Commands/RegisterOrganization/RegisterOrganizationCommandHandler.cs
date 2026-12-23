@@ -8,13 +8,21 @@ namespace Chronos.Application.Organizations.Commands.RegisterOrganization;
 
 public class RegisterOrganizationCommandHandler : IRequestHandler<RegisterOrganizationCommand, Result<Guid>>
 {
+    public const string RegistrationClosed =
+        "New organizations can't be created here. To join an existing one, ask its Admin for an invitation.";
+
+    private readonly RegistrationOptions _registration;
     private readonly IOrganizationRepository _organizationRepository;
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
 
     public RegisterOrganizationCommandHandler(
-        IOrganizationRepository organizationRepository, IUserRepository userRepository, IPasswordHasher passwordHasher)
+        RegistrationOptions registration,
+        IOrganizationRepository organizationRepository,
+        IUserRepository userRepository,
+        IPasswordHasher passwordHasher)
     {
+        _registration = registration;
         _organizationRepository = organizationRepository;
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
@@ -22,6 +30,10 @@ public class RegisterOrganizationCommandHandler : IRequestHandler<RegisterOrgani
 
     public async Task<Result<Guid>> Handle(RegisterOrganizationCommand request, CancellationToken cancellationToken)
     {
+        // First, so a closed deployment doesn't tell anyone which codes and emails it already has.
+        if (!_registration.AllowNewOrganizations)
+            return Result.Failure<Guid>(RegistrationClosed);
+
         // Also enforced by RegisterOrganizationCommandValidator (via ValidationBehavior) before this
         // handler runs; kept as defense in depth for callers that bypass the pipeline.
         if (string.IsNullOrWhiteSpace(request.Name))

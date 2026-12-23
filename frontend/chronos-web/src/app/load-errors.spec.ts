@@ -13,6 +13,7 @@ import { KanbanBoardComponent } from './features/kanban/kanban-board.component';
 import { AvailabilityCalendarPageComponent } from './features/availability/availability-calendar-page.component';
 import { DepartmentManagementPageComponent } from './features/departments/department-management-page.component';
 import { InvitationsPageComponent } from './features/invitations/invitations-page.component';
+import { RegisterOrganizationComponent } from './features/organizations/register-organization.component';
 
 // Deliberately not faked at the service level like the page specs: the fakes' plain signals never
 // throw, whereas the real httpResource's value() does once the request has failed.
@@ -51,5 +52,11 @@ describe('failed loads (real httpResource)', () => {
 
     expect(fixture.nativeElement.textContent).toContain(message);
     expect(fixture.nativeElement.textContent).not.toMatch(/No \w+( \w+)? yet|No open/); // a failure isn't an empty list
+  });
+
+  it('register organization still shows its form: the server decides whether it is open', async () => {
+    const fixture = await failEverything(RegisterOrganizationComponent, {});
+
+    expect(fixture.nativeElement.querySelector('button[type=submit]').textContent).toContain('Create organization');
   });
 });

@@ -19,6 +19,7 @@ describe('RegisterComponent', () => {
     httpMock = TestBed.inject(HttpTestingController);
     fixture = TestBed.createComponent(RegisterComponent);
     fixture.detectChanges();
+    httpMock.expectOne('/api/organizations/registration').flush({ open: false });
   }
 
   function answerLookup(token: string, body: unknown, status = 200): void {
@@ -80,7 +81,7 @@ describe('RegisterComponent', () => {
     expect(text()).not.toContain('no longer valid');
   });
 
-  it('explains how to get in when there is no link, and asks the API nothing', () => {
+  it('explains how to get in when there is no link, and looks nothing up', () => {
     open(null);
 
     expect(text()).toContain('You need an invitation link');

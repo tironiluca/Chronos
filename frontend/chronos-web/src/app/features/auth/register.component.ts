@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { InvitationPreview } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
+import { OrganizationService } from '../../core/organizations/organization.service';
 import { errorMessage } from '../../shared/http-error';
 import { IconComponent } from '../../shared/ui/icon.component';
 
@@ -55,7 +56,9 @@ import { IconComponent } from '../../shared/ui/icon.component';
         }
         <div class="auth-footer">
           <p>Already have an account? <a routerLink="/login">Log in</a></p>
-          <p>Setting up a team? <a routerLink="/register-organization">Register your organization</a></p>
+          @if (registration.value()?.open) {
+            <p>Setting up a team? <a routerLink="/register-organization">Register your organization</a></p>
+          }
         </div>
       </form>
     </div>
@@ -65,6 +68,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
 export class RegisterComponent {
   private readonly authService = inject(AuthService);
 
+  protected readonly registration = inject(OrganizationService).registrationResource();
   protected token: string | null = null;
   protected readonly invitation = signal<InvitationPreview | null>(null);
   protected readonly linkError = signal<string | null>(null);

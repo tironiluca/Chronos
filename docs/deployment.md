@@ -37,12 +37,18 @@ Environment variables (Vercel → Project → Settings → Environment Variables
 | `DatabaseProvider` | `PostgreSql` | plain (already set) |
 | `ConnectionStrings__PostgreSql` | `Host=aws-1-eu-central-1.pooler.supabase.com;Port=5432;Database=postgres;Username=chronos_api.<project-ref>;Password=<password>;SSL Mode=Require;Maximum Pool Size=5;Timeout=15` | sensitive |
 | `Jwt__SigningKey` | ≥ 64 random characters, e.g. `openssl rand -base64 64` | sensitive |
+| `Registration__AllowNewOrganizations` | `false` once all your organizations exist (see below) | plain |
 
 Set the `chronos_api` password yourself in the Supabase SQL editor (`ALTER ROLE chronos_api
 PASSWORD '<password>';`) and paste the same value into the connection string. If
 the logs say "tenant/user ... not found", the host points at the wrong pooler cluster. This
 project is on `aws-1`. Other projects can be on `aws-0`, and the dashboard's Connect dialog shows
 which.
+
+**Close registration.** Until `Registration__AllowNewOrganizations` is `false`, anyone who can reach the
+deployment can create a new organization, separate from yours. Create yours first, check that each has
+an Admin who can log in, then set it and redeploy. People still join the existing ones by invitation.
+To add an organization later, set it to `true` and redeploy, then close it again.
 
 Rotating secrets:
 - **DB password**: run `ALTER ROLE chronos_api PASSWORD '<new>';`, then update
@@ -52,8 +58,8 @@ Rotating secrets:
 
 `GET /api/health` (no auth) returns `{"status":"ok","database":"ok"}` once both secrets are
 right. New deployment URLs sit behind Vercel Authentication (the project default) until a
-custom domain or a protection change makes them public. Before that, read the registration
-item under [Known issues](ROADMAP.md#known-issues).
+custom domain or a protection change makes them public. Before that, close registration (above) and
+read the [known issues](ROADMAP.md#known-issues).
 
 Every branch push creates a preview; production follows `main`.
 

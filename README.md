@@ -52,7 +52,7 @@ Register an organization: you become its first Admin, and invite the others with
 
 > [!NOTE]
 > Joining an organization takes an invitation, but anyone who can reach a deployment can create a new,
-> separate one. See the [known issues](docs/ROADMAP.md#known-issues).
+> separate one until you [close registration](docs/deployment.md#vercel-and-supabase).
 
 ## Learn and contribute
 

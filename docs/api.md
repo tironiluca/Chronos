@@ -13,7 +13,10 @@ rejected request is a `400` whose body is the reason as a plain string.
 
 `POST /api/organizations` (body `{ "name", "code", "email", "displayName", "password" }`, open)
 creates an `Organization` and its first Admin, in one transaction. It is open because someone has to
-be able to start; it gives no access to an organization that already exists.
+be able to start; it gives no access to an organization that already exists. The setting
+`Registration:AllowNewOrganizations` (default `true`) turns it off, after which it always answers `400`.
+`GET /api/organizations/registration` (open) returns `{ "open" }`, which the web app uses to offer
+registration only where it works.
 
 Everyone else joins by invitation:
 
@@ -69,8 +72,7 @@ fixed, non-secret dev/test value. Any other environment must supply it out-of-ba
 user-secrets set Jwt:SigningKey <value>` locally, a `Jwt__SigningKey` environment variable or Key
 Vault reference in real deployments); `Program.cs` fails fast at startup if it's missing.
 
-The [roadmap](ROADMAP.md) lists the known gaps (refresh tokens, who may create an organization, cross-org
-visibility).
+The [roadmap](ROADMAP.md) lists the known gaps (refresh tokens, cross-org visibility).
 
 Frontend: `AuthService` holds the session as a signal (persisted to `localStorage`), `authInterceptor`
 attaches the bearer token to every request except `/api/auth/*`, `authGuard` protects routes.
