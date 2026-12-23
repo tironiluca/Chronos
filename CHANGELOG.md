@@ -18,6 +18,8 @@ the same pull request as the change.
 - Topic pages under `docs/`, a contribution guide, security policy, issue forms, weekly dependency
   updates, and checks for vulnerable packages, secrets and broken links. `IMPLEMENTATION_PLAN.md` is now the [roadmap](docs/ROADMAP.md), the
   [architecture](docs/ARCHITECTURE.md) and the [gotchas](docs/development.md#gotchas).
+- A page to change your password, next to *Log out*.
+- The end-to-end test runs on every pull request.
 - A favicon.
 - An [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/tironiluca/Chronos) check with its
   README badge. GitHub Actions and the API's base images are pinned to an exact commit or digest.

@@ -60,7 +60,7 @@ function showDemoBox(auth: AuthService, router: Router, document: Document): voi
   box.innerHTML = `
     <style>
       .demo-box {
-        position: fixed; right: 16px; bottom: 16px; z-index: 60; width: min(300px, calc(100vw - 32px));
+        position: fixed; right: 16px; bottom: 16px; z-index: 35; width: min(300px, calc(100vw - 32px));
         padding: 12px 14px; border: 1px solid var(--color-border-strong); border-radius: var(--radius-md);
         background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-md);
         font-size: var(--font-size-sm); line-height: 1.45;

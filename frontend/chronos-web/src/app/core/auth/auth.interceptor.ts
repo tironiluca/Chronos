@@ -3,10 +3,12 @@ import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
+// Called before there is a session. Never sending them a token keeps a stale one out of the request,
+// and their 401 means a wrong password, not an ended session.
+const ANONYMOUS_URLS = ['/api/auth/login', '/api/auth/register'];
+
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  // Never attach a token to the auth endpoints themselves -- avoids sending a stale token
-  // alongside login/register and keeps those requests trivially testable in isolation.
-  if (req.url.startsWith('/api/auth/')) {
+  if (ANONYMOUS_URLS.includes(req.url)) {
     return next(req);
   }
 

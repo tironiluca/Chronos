@@ -30,6 +30,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Goes straight to 1.4 or later, by hand (docs/ROADMAP.md).
+      - dependency-name: frappe-gantt
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: npm
     directory: /e2e/chronos-e2e

@@ -70,6 +70,12 @@ export const routes: Routes = [
       )
   },
   {
+    path: 'change-password',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/auth/change-password-page.component').then((m) => m.ChangePasswordPageComponent)
+  },
+  {
     path: '**',
     redirectTo: 'leave'
   }

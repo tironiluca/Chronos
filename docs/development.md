@@ -87,7 +87,8 @@ the Sqlite leg runs everything except the `Container`-tagged tests; the other tw
 their respective Testcontainers-backed repository tests (Docker is preinstalled on GitHub-hosted
 runners, no extra setup needed). A separate `frontend` job runs the Jest suite and a production
 build, which is the only step that type-checks templates. A third job checks the relative links in
-the Markdown files. The end-to-end flow is not wired into CI yet; run it locally for now.
+the Markdown files. An `e2e` job runs the end-to-end test below
+and keeps Playwright's report when it fails.
 
 GitHub's CodeQL analysis and two more workflows run on pull requests: *Security* (known-vulnerable
 packages, secrets in the history) and *Pages* (builds this project's site and drives the demo in a
@@ -97,7 +98,7 @@ base images are pinned to an exact commit or digest; Dependabot moves the pins.
 
 ## End-to-end tests
 
-E2E (one smoke flow: sign up → leave → project/Gantt → board). Playwright starts the API, on its own
+E2E (one smoke flow: sign up → leave → project/Gantt → board → change password). Playwright starts the API, on its own
 SQLite file, and the dev server, or reuses the ones already running:
 ```
 cd e2e/chronos-e2e
@@ -165,3 +166,7 @@ Things that cost time once and don't have to again.
   `<select>`s, so drag it by `.kanban-card-title`. Boards start with three default columns.
 - Vercel container services build with **the Dockerfile's own directory** as context, not the
   service `root`, hence `src/Dockerfile`.
+- *Application exited with code 139 (SIGSEGV)* on Vercel is usually an unhandled exception at startup,
+  not a memory fault: .NET ends with `abort()`, which gives 139 instead of 134 for a container's
+  process 1. The API migrates the database before it starts, so an unreachable one (a paused Supabase
+  project) does it.
