@@ -482,6 +482,9 @@ namespace Chronos.Infrastructure.Persistence.Migrations.Sqlite
                                     b2.Property<Guid?>("GanttTaskId")
                                         .HasColumnType("TEXT");
 
+                                    b2.Property<int>("Order")
+                                        .HasColumnType("INTEGER");
+
                                     b2.Property<string>("Title")
                                         .IsRequired()
                                         .HasMaxLength(200)

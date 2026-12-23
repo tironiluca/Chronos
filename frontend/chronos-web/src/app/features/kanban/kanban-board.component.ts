@@ -1,4 +1,4 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, ElementRef, afterRenderEffect, computed, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { IconComponent } from '../../shared/ui/icon.component';
@@ -7,8 +7,13 @@ import { BoardService } from '../../core/api/board.service';
 import { UserService } from '../../core/api/user.service';
 import { UserPickerComponent } from '../users/user-picker.component';
 import { ProjectService } from '../../core/api/project.service';
-import { BoardDetailDto } from '../../core/api/board.model';
+import { BoardDetailDto, KanbanCardDto, KanbanColumnDto } from '../../core/api/board.model';
 import { errorMessage } from '../../shared/http-error';
+
+interface DropTarget {
+  columnId: string;
+  beforeCardId: string | null; // null = below the last card
+}
 
 // Renders one board's columns/cards; cards are assigned via a picker over the org's user
 // directory (GET /api/users/directory, any org member), fetched once per board.
@@ -60,10 +65,10 @@ import { errorMessage } from '../../shared/http-error';
           @for (column of board.columns; track column.id) {
             <div
               class="kanban-column"
-              [class.kanban-column-drop]="dropTargetId() === column.id"
-              (dragover)="onDragOver($event, column.id)"
-              (dragleave)="onDragLeave(column.id)"
-              (drop)="onDrop($event, board.id, column.id)">
+              [class.kanban-column-drop]="dropTarget()?.columnId === column.id && dragging()?.columnId !== column.id"
+              (dragover)="onDragOver($event, column)"
+              (dragleave)="onDragLeave($event, column.id)"
+              (drop)="onDrop($event, board.id)">
               <div class="column-header">
                 <chronos-name-editor
                   [name]="column.name"
@@ -75,9 +80,16 @@ import { errorMessage } from '../../shared/http-error';
                   <span class="count">{{ column.cards.length }}</span>
                 </chronos-name-editor>
               </div>
-              <ul class="kanban-cards">
+              <ul class="kanban-cards" [class.drop-end]="column.cards.length > 0 && dropTarget()?.columnId === column.id && dropTarget()?.beforeCardId === null">
                 @for (card of column.cards; track card.id) {
-                  <li class="kanban-card" [attr.draggable]="!cardName.editing()" (dragstart)="onDragStart($event, column.id, card.id)" (dragend)="onDragEnd()">
+                  <li
+                    class="kanban-card"
+                    [class.dragging]="dragging()?.cardId === card.id"
+                    [class.drop-before]="dropTarget()?.beforeCardId === card.id"
+                    [attr.data-card-id]="card.id"
+                    [attr.draggable]="!cardName.editing()"
+                    (dragstart)="onDragStart($event, column.id, card.id)"
+                    (dragend)="onDragEnd()">
                     <chronos-name-editor
                       #cardName
                       [name]="card.title"
@@ -95,16 +107,33 @@ import { errorMessage } from '../../shared/http-error';
                         [selectedId]="card.assignedUserId"
                         [ariaLabel]="'Assignee for ' + card.title"
                         (selectionChange)="assign(board.id, column.id, card.id, $event)" />
-                      @if (board.columns.length > 1) {
+                      @if (board.columns.length > 1 || column.cards.length > 1) {
                         <select
                           class="move-select"
                           [attr.aria-label]="'Move ' + card.title"
-                          (change)="moveCard(board.id, column.id, card.id, $any($event.target).value); $any($event.target).value = ''">
-                          <option value="" selected>Move to…</option>
-                          @for (target of board.columns; track target.id) {
-                            @if (target.id !== column.id) {
-                              <option [value]="target.id">{{ target.name }}</option>
-                            }
+                          (change)="onMovePicked(board.id, column, card, $any($event.target).value); $any($event.target).value = ''">
+                          <option value="" selected>Move…</option>
+                          @if (column.cards.length > 1) {
+                            <optgroup label="In this column">
+                              @if ($index > 1) {
+                                <option value="top">To the top</option>
+                              }
+                              @if (!$first) {
+                                <option value="up">Up</option>
+                              }
+                              @if (!$last) {
+                                <option value="down">Down</option>
+                              }
+                            </optgroup>
+                          }
+                          @if (board.columns.length > 1) {
+                            <optgroup label="To another column">
+                              @for (target of board.columns; track target.id) {
+                                @if (target.id !== column.id) {
+                                  <option [value]="target.id">{{ target.name }}</option>
+                                }
+                              }
+                            </optgroup>
                           }
                         </select>
                       }
@@ -266,9 +295,30 @@ import { errorMessage } from '../../shared/http-error';
       flex-direction: column;
       gap: var(--space-2);
       min-height: 48px;
+      position: relative;
+    }
+
+    /* Where the dragged card lands: a line in the gap, so that nothing moves under the pointer. */
+    .drop-before::before,
+    .drop-end::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      height: 3px;
+      border-radius: var(--radius-full);
+      background: var(--color-primary);
+    }
+
+    .drop-before::before {
+      top: calc(var(--space-2) / -2 - 2.5px);
+    }
+
+    .drop-end::after {
+      bottom: calc(var(--space-2) / -2 - 1.5px);
     }
 
     .kanban-card {
+      position: relative;
       display: flex;
       flex-direction: column;
       gap: var(--space-2);
@@ -286,6 +336,10 @@ import { errorMessage } from '../../shared/http-error';
 
       &[draggable='true'] {
         cursor: grab;
+      }
+
+      &.dragging {
+        opacity: 0.5;
       }
     }
 
@@ -394,6 +448,21 @@ export class KanbanBoardComponent {
   protected readonly newCardTaskIds = signal<Record<string, string>>({});
   protected readonly actionError = signal<string | null>(null);
 
+  // The card just moved up or down with the list, until the board is loaded again.
+  private movedInColumn: string | null = null;
+
+  constructor() {
+    // Reordering takes the card out of the page and puts it back, and the focus is lost with it. Given
+    // back, so that a keyboard can go on moving the same card.
+    const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    afterRenderEffect(() => {
+      if (!this.resource.value() || !this.movedInColumn) return;
+      if (document.activeElement === document.body)
+        host.querySelector<HTMLElement>(`[data-card-id="${this.movedInColumn}"] .move-select`)?.focus();
+      this.movedInColumn = null;
+    });
+  }
+
   onCreateColumn(event: Event, board: BoardDetailDto): void {
     event.preventDefault();
     const name = this.newColumnName();
@@ -436,8 +505,11 @@ export class KanbanBoardComponent {
 
   // Card being dragged (HTML5 DnD). Kept in a signal rather than only in dataTransfer, which
   // browsers don't let you read during dragover.
-  private readonly dragging = signal<{ columnId: string; cardId: string } | null>(null);
-  protected readonly dropTargetId = signal<string | null>(null);
+  protected readonly dragging = signal<{ columnId: string; cardId: string } | null>(null);
+  // dragover fires all the time: only another place is a change.
+  protected readonly dropTarget = signal<DropTarget | null>(null, {
+    equal: (a, b) => a?.columnId === b?.columnId && a?.beforeCardId === b?.beforeCardId
+  });
 
   onDragStart(event: DragEvent, columnId: string, cardId: string): void {
     this.dragging.set({ columnId, cardId });
@@ -445,34 +517,70 @@ export class KanbanBoardComponent {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   }
 
-  onDragOver(event: DragEvent, columnId: string): void {
+  // Above the first card whose middle is below the pointer.
+  onDragOver(event: DragEvent, column: KanbanColumnDto): void {
     const dragged = this.dragging();
-    if (!dragged || dragged.columnId === columnId) return;
+    if (!dragged) return;
+
+    const elements = Array.from((event.currentTarget as HTMLElement).querySelectorAll('.kanban-card'));
+    const index = elements.findIndex((element) => {
+      const { top, height } = element.getBoundingClientRect();
+      return event.clientY < top + height / 2;
+    });
+    const beforeCardId = column.cards[index]?.id ?? null;
+
+    // Above itself or above the next card is where it already is.
+    const own = column.cards.findIndex((card) => card.id === dragged.cardId);
+    if (own >= 0 && (beforeCardId === dragged.cardId || beforeCardId === (column.cards[own + 1]?.id ?? null))) {
+      this.dropTarget.set(null);
+      return;
+    }
+
     event.preventDefault(); // marks the column as a valid drop target
-    this.dropTargetId.set(columnId);
+    this.dropTarget.set({ columnId: column.id, beforeCardId });
   }
 
-  onDragLeave(columnId: string): void {
-    if (this.dropTargetId() === columnId) this.dropTargetId.set(null);
+  // Also fires on the way from the column to something in it, and after the next column was entered.
+  onDragLeave(event: DragEvent, columnId: string): void {
+    const inside = (event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null);
+    if (!inside && this.dropTarget()?.columnId === columnId) this.dropTarget.set(null);
   }
 
-  onDrop(event: DragEvent, boardId: string, columnId: string): void {
+  onDrop(event: DragEvent, boardId: string): void {
     event.preventDefault();
     const dragged = this.dragging();
+    const target = this.dropTarget();
     this.onDragEnd();
-    if (dragged) this.moveCard(boardId, dragged.columnId, dragged.cardId, columnId);
+    if (dragged && target) this.moveCard(boardId, dragged.columnId, dragged.cardId, target.columnId, target.beforeCardId);
   }
 
   onDragEnd(): void {
     this.dragging.set(null);
-    this.dropTargetId.set(null);
+    this.dropTarget.set(null);
   }
 
-  // columnId = the card's current column. Same-column/empty targets are ignored client-side.
-  moveCard(boardId: string, columnId: string, cardId: string, targetColumnId: string): void {
-    if (!targetColumnId || targetColumnId === columnId) return;
-    this.mutate(this.boardService.moveCard(boardId, columnId, cardId, { targetColumnId }), 'Could not move card.');
+  // The same moves without dragging, for a keyboard or a phone. picked = a direction or a column id.
+  onMovePicked(boardId: string, column: KanbanColumnDto, card: KanbanCardDto, picked: string): void {
+    if (!picked) return;
+    const index = column.cards.indexOf(card);
+    const inColumn: Record<string, string | null> = {
+      top: column.cards[0].id,
+      up: column.cards[index - 1]?.id ?? null,
+      down: column.cards[index + 2]?.id ?? null
+    };
+    if (picked in inColumn) {
+      this.movedInColumn = card.id;
+      this.moveCard(boardId, column.id, card.id, column.id, inColumn[picked]);
+    } else {
+      this.moveCard(boardId, column.id, card.id, picked);
+    }
   }
+
+  // columnId = the card's current column; beforeCardId null = to the bottom of the target.
+  moveCard(boardId: string, columnId: string, cardId: string, targetColumnId: string, beforeCardId: string | null = null): void {
+    this.mutate(this.boardService.moveCard(boardId, columnId, cardId, { targetColumnId, beforeCardId }), 'Could not move card.');
+  }
+
 
   // userId null unassigns.
   assign(boardId: string, columnId: string, cardId: string, userId: string | null): void {

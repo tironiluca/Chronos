@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { dragAbove } from '../drag';
 
 // One pass through the app as a new team would make it, against the real API and database.
 // Everything it needs it creates, under a code unique to the run, so it works on any database and
@@ -88,6 +89,23 @@ test('a new organization can sign up, invite a colleague, plan a project, track 
 
     await page.getByLabel('New card in To Do').fill('Order parts');
     await page.getByRole('button', { name: 'Add card' }).click();
+    const titles = page.locator('.kanban-card-title');
+    await expect(titles).toHaveText(['Order parts']);
+    for (const title of ['Call the supplier', 'Clear the area']) {
+      await page.getByLabel('New card in To Do').fill(title);
+      await page.getByRole('button', { name: 'Add card' }).click();
+      await expect(titles.last()).toHaveText(title);
+    }
+    await dragAbove(page, page.locator('.kanban-card').last(), page.locator('.kanban-card').first());
+    await expect(titles).toHaveText(['Clear the area', 'Order parts', 'Call the supplier']);
+    await page.reload();
+    await expect(titles).toHaveText(['Clear the area', 'Order parts', 'Call the supplier']);
+    for (const title of ['Call the supplier', 'Clear the area']) {
+      await page.getByRole('button', { name: `Rename or delete ${title}` }).click();
+      await page.getByRole('button', { name: `Delete ${title}` }).click();
+      await page.getByRole('button', { name: `Delete ${title}` }).click();
+      await expect(titles.filter({ hasText: title })).toHaveCount(0);
+    }
     await page.getByLabel('Move Order parts').selectOption({ label: 'Done' });
 
     const done = page.locator('.kanban-column').filter({ has: page.getByRole('heading', { name: 'Done' }) });

@@ -73,9 +73,10 @@ public class Board : AggregateRoot
             card.UnlinkTask();
     }
 
-    // Moves a card between two columns of this board (appended to the target column -- cards
-    // have no in-column order yet). Moving to the column it's already in is a no-op.
-    public KanbanCard MoveCard(Guid cardId, Guid fromColumnId, Guid toColumnId)
+    // Moves a card to another column of this board, or to another place in its own: above
+    // beforeCardId, or to the bottom when that is null. A card rather than a position, because a
+    // position means another place once someone else has moved something.
+    public KanbanCard MoveCard(Guid cardId, Guid fromColumnId, Guid toColumnId, Guid? beforeCardId = null)
     {
         var from = _columns.FirstOrDefault(c => c.Id == fromColumnId)
             ?? throw new InvalidOperationException($"Column '{fromColumnId}' was not found.");
@@ -84,11 +85,12 @@ public class Board : AggregateRoot
         var to = _columns.FirstOrDefault(c => c.Id == toColumnId)
             ?? throw new InvalidOperationException($"Column '{toColumnId}' was not found.");
 
-        if (from == to)
-            return card;
+        // Before anything changes, so that a refused move leaves the card where it was.
+        if (beforeCardId is not null && (beforeCardId == cardId || to.Cards.All(c => c.Id != beforeCardId)))
+            throw new InvalidOperationException($"Card '{beforeCardId}' was not found.");
 
         from.DetachCard(card);
-        to.AttachCard(card);
+        to.InsertCard(card, beforeCardId);
         return card;
     }
 }

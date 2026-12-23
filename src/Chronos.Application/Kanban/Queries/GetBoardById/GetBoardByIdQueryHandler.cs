@@ -26,7 +26,7 @@ public class GetBoardByIdQueryHandler : IRequestHandler<GetBoardByIdQuery, Resul
                 c.BoardId,
                 c.Name,
                 c.Order,
-                c.Cards.Select(card => new KanbanCardDto(card.Id, card.ColumnId, card.Title, card.AssignedUserId, card.GanttTaskId)).ToList()))
+                c.CardsInOrder().Select(card => new KanbanCardDto(card.Id, card.ColumnId, card.Title, card.AssignedUserId, card.GanttTaskId)).ToList()))
             .ToList();
 
         var dto = new BoardDetailDto(board.Id, board.OrganizationId, board.Name, board.ProjectId, columns);

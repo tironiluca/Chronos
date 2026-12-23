@@ -164,10 +164,11 @@ export class DemoApi {
       const from = this.column(board, columnId);
       const card = this.card(from, cardId);
       const to = this.column(board, String((body as Body)['targetColumnId']));
-      if (from !== to) {
-        from.cards = from.cards.filter((other) => other !== card);
-        to.cards.push({ ...card, columnId: to.id });
-      }
+      const before = (body as Body)['beforeCardId'] ?? null;
+      const cards = to.cards.filter((other) => other !== card);
+      const index = before === null ? cards.length : cards.indexOf(found(cards.find((other) => other.id === before), 'Card', before));
+      from.cards = from.cards.filter((other) => other !== card);
+      to.cards = [...cards.slice(0, index), { ...card, columnId: to.id }, ...cards.slice(index)];
       return noContent();
     }],
 

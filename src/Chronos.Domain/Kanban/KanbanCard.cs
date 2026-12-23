@@ -7,6 +7,9 @@ public class KanbanCard : Entity
     public Guid ColumnId { get; private set; }
     public string Title { get; private set; } = default!;
 
+    // Lowest on top. Only compared with the other cards of the column (KanbanColumn.CardsInOrder).
+    public int Order { get; private set; }
+
     // Nullable: a card isn't required to have an assignee. Set via AssignUser, not the
     // constructor -- same treatment as GanttTask.AssignedUserId.
     public Guid? AssignedUserId { get; private set; }
@@ -18,13 +21,14 @@ public class KanbanCard : Entity
 
     private KanbanCard() { } // EF Core
 
-    public KanbanCard(Guid columnId, string title, Guid? ganttTaskId = null)
+    public KanbanCard(Guid columnId, string title, int order, Guid? ganttTaskId = null)
     {
         if (string.IsNullOrWhiteSpace(title))
             throw new ArgumentException("Card title is required.", nameof(title));
 
         ColumnId = columnId;
         Title = title;
+        Order = order;
         GanttTaskId = ganttTaskId;
     }
 
@@ -39,9 +43,13 @@ public class KanbanCard : Entity
     // Only via Board.UnlinkTask/UnlinkProject, when the task is deleted.
     internal void UnlinkTask() => GanttTaskId = null;
 
-    // Only via Board.MoveCard (through KanbanColumn.AttachCard), so the card and the column
+    // Only via Board.MoveCard (through KanbanColumn.InsertCard), so the card and the column
     // collections can't disagree about where the card lives.
-    internal void MoveToColumn(Guid columnId) => ColumnId = columnId;
+    internal void PlaceIn(Guid columnId, int order)
+    {
+        ColumnId = columnId;
+        Order = order;
+    }
 
     // null unassigns the card.
     public void AssignUser(Guid? userId)

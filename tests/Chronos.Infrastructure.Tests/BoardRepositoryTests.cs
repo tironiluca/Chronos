@@ -239,4 +239,42 @@ public class BoardRepositoryTests : IDisposable
         (await boards.GetByIdAsync(own.Id))!.ProjectId.Should().BeNull();
         (await boards.GetByIdAsync(byCardOnly.Id))!.Columns.Single().Cards.Should().ContainSingle(c => c.Id == linkedCard.Id && c.GanttTaskId == null);
     }
+
+    [Fact]
+    public async Task CardOrder_SurvivesAReload_AlsoForCardsFromBeforeThereWasOne()
+    {
+        var repository = new BoardRepository(_context);
+        var board = new Board(Guid.NewGuid(), "Line 3 Kanban");
+        var (todo, done) = (board.AddColumn("To Do", 0), board.AddColumn("Done", 1));
+        var cards = Enumerable.Range(0, 8).Select(i => todo.AddCard($"Card {i}")).ToList();
+        var shipped = done.AddCard("Shipped");
+        await repository.AddAsync(board);
+        await repository.SaveChangesAsync();
+        async Task<Board> ReloadAsync()
+        {
+            _context.ChangeTracker.Clear();
+            return (await repository.GetByIdAsync(board.Id))!;
+        }
+        static IEnumerable<Guid> Ids(Board from, KanbanColumn column) => from.Columns.Single(c => c.Id == column.Id).CardsInOrder().Select(c => c.Id);
+
+        Ids(await ReloadAsync(), todo).Should().Equal(cards.Select(c => c.Id));
+
+        var reloaded = await ReloadAsync();
+        reloaded.MoveCard(cards[7].Id, todo.Id, todo.Id, cards[0].Id);
+        reloaded.MoveCard(cards[3].Id, todo.Id, done.Id, shipped.Id);
+        await repository.SaveChangesAsync();
+        reloaded = await ReloadAsync();
+        Ids(reloaded, todo).Should().Equal(new[] { 7, 0, 1, 2, 4, 5, 6 }.Select(i => cards[i].Id));
+        Ids(reloaded, done).Should().Equal(cards[3].Id, shipped.Id);
+
+        // What the migration leaves behind on an existing board: every card at 0.
+        await _context.Database.ExecuteSqlAsync($"""UPDATE "KanbanCards" SET "Order" = 0""");
+        reloaded = await ReloadAsync();
+        var before = Ids(reloaded, todo).ToList();
+        Ids(await ReloadAsync(), todo).Should().Equal(before);
+        reloaded = await ReloadAsync();
+        reloaded.MoveCard(before[^1], todo.Id, todo.Id, before[1]);
+        await repository.SaveChangesAsync();
+        Ids(await ReloadAsync(), todo).Should().Equal(before.Take(1).Append(before[^1]).Concat(before.Skip(1).SkipLast(1)));
+    }
 }

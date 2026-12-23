@@ -56,16 +56,68 @@ public class BoardTests
         card.ColumnId.Should().Be(done.Id);
     }
 
-    [Fact]
-    public void MoveCard_ToItsCurrentColumn_IsANoOp()
+    private static (Board Board, KanbanColumn Todo, KanbanColumn Done, KanbanCard[] Cards) BoardWithThreeCards()
     {
         var board = new Board(Guid.NewGuid(), "Line 3 Kanban");
         var todo = board.AddColumn("To Do", 0);
-        var card = todo.AddCard("Install PLC");
+        var cards = new[] { "A", "B", "C" }.Select(title => todo.AddCard(title)).ToArray();
+        return (board, todo, board.AddColumn("Done", 1), cards);
+    }
 
-        board.MoveCard(card.Id, todo.Id, todo.Id);
+    private static string Titles(KanbanColumn column) => string.Concat(column.CardsInOrder().Select(c => c.Title));
 
-        todo.Cards.Should().ContainSingle().Which.Should().BeSameAs(card);
+    [Theory]
+    [InlineData(0, null, "BCA")]
+    [InlineData(0, 2, "BAC")]
+    [InlineData(2, 0, "CAB")]
+    [InlineData(1, 2, "ABC")] // where it already is
+    [InlineData(2, null, "ABC")]
+    public void MoveCard_WithinItsColumn_PutsItAboveTheOther_OrAtTheBottom(int moved, int? before, string expected)
+    {
+        var (board, todo, _, cards) = BoardWithThreeCards();
+
+        board.MoveCard(cards[moved].Id, todo.Id, todo.Id, before is { } i ? cards[i].Id : null);
+
+        Titles(todo).Should().Be(expected);
+        todo.Cards.Should().HaveCount(3);
+    }
+
+    [Fact]
+    public void MoveCard_ToAnotherColumn_GoesAboveTheOther_OrToTheBottom()
+    {
+        var (board, todo, done, cards) = BoardWithThreeCards();
+
+        board.MoveCard(cards[0].Id, todo.Id, done.Id);
+        board.MoveCard(cards[1].Id, todo.Id, done.Id);
+        board.MoveCard(cards[2].Id, todo.Id, done.Id, cards[1].Id);
+
+        Titles(done).Should().Be("ACB");
+        todo.Cards.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void MoveCard_AboveACardThatIsNotThere_ThrowsAndChangesNothing()
+    {
+        var (board, todo, done, cards) = BoardWithThreeCards();
+        var elsewhere = done.AddCard("D");
+
+        board.Invoking(b => b.MoveCard(cards[0].Id, todo.Id, todo.Id, elsewhere.Id)).Should().Throw<InvalidOperationException>().WithMessage($"Card '{elsewhere.Id}' was not found.");
+        board.Invoking(b => b.MoveCard(cards[0].Id, todo.Id, done.Id, cards[1].Id)).Should().Throw<InvalidOperationException>();
+        board.Invoking(b => b.MoveCard(cards[0].Id, todo.Id, todo.Id, cards[0].Id)).Should().Throw<InvalidOperationException>();
+
+        (Titles(todo), Titles(done)).Should().Be(("ABC", "D"));
+    }
+
+    [Fact]
+    public void AddCard_AfterOneWasDeleted_StillGoesToTheBottom()
+    {
+        var (_, todo, _, cards) = BoardWithThreeCards();
+        todo.RemoveCard(cards[0].Id);
+
+        todo.AddCard("D");
+
+        Titles(todo).Should().Be("BCD");
+        todo.Cards.Select(c => c.Order).Should().OnlyHaveUniqueItems();
     }
 
     [Fact]

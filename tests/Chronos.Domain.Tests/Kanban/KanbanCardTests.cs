@@ -6,12 +6,12 @@ namespace Chronos.Domain.Tests.Kanban;
 
 public class KanbanCardTests
 {
-    private static KanbanCard CreateCard() => new(Guid.NewGuid(), "Install PLC");
+    private static KanbanCard CreateCard() => new(Guid.NewGuid(), "Install PLC", 0);
 
     [Fact]
     public void Constructor_WithBlankTitle_Throws()
     {
-        var act = () => new KanbanCard(Guid.NewGuid(), " ");
+        var act = () => new KanbanCard(Guid.NewGuid(), " ", 0);
 
         act.Should().Throw<ArgumentException>();
     }

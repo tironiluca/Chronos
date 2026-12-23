@@ -26,6 +26,9 @@ the same pull request as the change.
   permission ([deployment.md](docs/deployment.md#group-admins)). Each company still approves its own.
 - Projects can be renamed, started, completed and reopened, and an Admin can delete one
   ([features.md](docs/features.md#projects)).
+- Cards can be put in order within a column, by dragging or with the *Move…* list
+  ([features.md](docs/features.md#boards)). Until now the server returned them in no particular order. On
+  an existing board the first order is arbitrary, and stays as you set it from then on.
 - Boards, columns, cards and tasks can be renamed and deleted. Deleting asks first, and a column has to be
   empty ([features.md](docs/features.md#boards)).
 - You stay signed in for 14 days from your last visit, instead of being logged out after an hour. Logging
@@ -67,6 +70,7 @@ the same pull request as the change.
   password is a `400` with the reason, not a server error.
 - "Today" is the local date, also just after midnight.
 - The login page no longer blames the password when the API is down.
+- The task names on a board's cards no longer blink after every change.
 
 ## 2026-11-09
 

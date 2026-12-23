@@ -73,7 +73,7 @@ export class BoardService {
     return this.http.patch<void>(`/api/boards/${boardId}/columns/${columnId}/cards/${cardId}/assignee`, payload);
   }
 
-  // columnId = the card's current column. Target must be another column of the same board.
+  // columnId = the card's current column. The target is a column of the same board.
   moveCard(boardId: string, columnId: string, cardId: string, payload: MoveKanbanCardPayload) {
     return this.http.patch<void>(`/api/boards/${boardId}/columns/${columnId}/cards/${cardId}/column`, payload);
   }

@@ -13,9 +13,12 @@ export interface ApiResource<T> {
 // next to their error() branch, and that throw would take the whole view down instead of letting
 // it show its "Could not load ..." message.
 //
-// A url source returning undefined skips the request, same as httpResource.
+// A url source returning undefined skips the request, same as httpResource. One that runs again and
+// returns the same url doesn't repeat it, where httpResource would, and empty value() meanwhile: a url
+// made from another resource runs again each time that one is reloaded.
 export function apiResource<T>(url: () => string | undefined): ApiResource<T> {
-  const resource = httpResource<T>(url);
+  const currentUrl = computed(url);
+  const resource = httpResource<T>(() => currentUrl());
   return {
     value: computed(() => (resource.hasValue() ? resource.value() : undefined)),
     isLoading: resource.isLoading,

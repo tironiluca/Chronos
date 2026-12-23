@@ -116,12 +116,13 @@ public static class KanbanEndpoints
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).ReturnsNoContent();
 
-        // {columnId} is the card's current column; the body names the destination. The card's
-        // canonical URL changes afterwards (it lives under the target column).
+        // {columnId} is the card's current column; the body names the destination, which can be the same
+        // column, and the card it goes above (none = the bottom). In another column the card's canonical
+        // URL changes (it lives under the target column).
         group.MapPatch("/{boardId:guid}/columns/{columnId:guid}/cards/{cardId:guid}/column", async (
             Guid boardId, Guid columnId, Guid cardId, MoveKanbanCardBody body, ClaimsPrincipal user, ISender sender) =>
         {
-            var result = await sender.Send(new MoveKanbanCardCommand(user.GetOrganizationId(), boardId, columnId, cardId, body.TargetColumnId));
+            var result = await sender.Send(new MoveKanbanCardCommand(user.GetOrganizationId(), boardId, columnId, cardId, body.TargetColumnId, body.BeforeCardId));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).ReturnsNoContent();
     }
@@ -133,5 +134,5 @@ public static class KanbanEndpoints
     public record CreateKanbanColumnBody(string Name, int Order);
     public record CreateKanbanCardBody(string Title, Guid? GanttTaskId);
     public record AssignKanbanCardUserBody(Guid? UserId);
-    public record MoveKanbanCardBody(Guid TargetColumnId);
+    public record MoveKanbanCardBody(Guid TargetColumnId, Guid? BeforeCardId = null);
 }

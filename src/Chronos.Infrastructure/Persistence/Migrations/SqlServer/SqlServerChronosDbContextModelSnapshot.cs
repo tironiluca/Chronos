@@ -487,6 +487,9 @@ namespace Chronos.Infrastructure.Persistence.Migrations.SqlServer
                                     b2.Property<Guid?>("GanttTaskId")
                                         .HasColumnType("uniqueidentifier");
 
+                                    b2.Property<int>("Order")
+                                        .HasColumnType("int");
+
                                     b2.Property<string>("Title")
                                         .IsRequired()
                                         .HasMaxLength(200)
