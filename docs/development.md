@@ -150,8 +150,8 @@ Things that cost time once and don't have to again.
   an `error()` branch crashes instead of showing the error. Use `apiResource` (`core/api`) for every
   GET. Service-level fakes can't catch this, their signals never throw: `load-errors.spec.ts` runs
   each page against the real thing, so add new pages there.
-- A `computed` over `Date.now()` never updates by itself: `AuthService.isAuthenticated` stays true in
-  an open tab after the token expires. The interceptor's 401 handling is what ends the session.
+- A `computed` over `Date.now()` never updates by itself. So `AuthService.isAuthenticated` doesn't look
+  at the token's expiry; `freshToken()` does, for each request.
 - Jest runs in `Europe/Rome` (`jest.config.ts`), because UTC/local date mix-ups can't fail in UTC.
 - EF owned collections (`OwnsMany`), any depth: adding to one via mutation of an already-tracked
   parent needs an explicit `_context.Entry(x).State = EntityState.Added` (`TrackNew*` repository

@@ -3,6 +3,8 @@ using MediatR;
 using Chronos.Api.Security;
 using Chronos.Application.Users.Commands.ChangePassword;
 using Chronos.Application.Users.Commands.Login;
+using Chronos.Application.Users.Commands.Logout;
+using Chronos.Application.Users.Commands.RefreshSession;
 using Chronos.Application.Users.Commands.RegisterUser;
 using Chronos.Application.Users.Queries.GetInvitationByToken;
 using Chronos.Application.Users;
@@ -31,18 +33,48 @@ public static class AuthEndpoints
                 : Results.BadRequest(result.Error);
         }).ReturnsCreated();
 
-        group.MapPost("/login", async (LoginCommand command, ISender sender) =>
+        // Signs this browser in: a short-lived token in the body, and a cookie that renews it.
+        group.MapPost("/login", async (LoginCommand command, HttpContext context, ISender sender) =>
         {
             var result = await sender.Send(command);
-            return result.IsSuccess ? Results.Ok(result.Value) : Results.Unauthorized();
+            return result.IsSuccess ? SignedIn(context, result.Value!) : Results.Unauthorized();
         }).Produces<LoginResultDto>().Produces(StatusCodes.Status401Unauthorized);
 
-        group.MapPost("/change-password", async (ChangePasswordBody body, ClaimsPrincipal user, ISender sender) =>
+        // Anonymous like the login: the token it replaces may have expired, and the cookie is what counts.
+        group.MapPost("/refresh", async (HttpContext context, ISender sender) =>
         {
-            var command = new ChangePasswordCommand(user.GetUserId(), body.CurrentPassword, body.NewPassword);
+            if (SessionCookie.Read(context.Request) is not { } sessionToken) return Results.Unauthorized();
+
+            var result = await sender.Send(new RefreshSessionCommand(sessionToken));
+            if (result.IsSuccess) return SignedIn(context, result.Value!);
+
+            SessionCookie.Delete(context);
+            return Results.Unauthorized();
+        }).Produces<LoginResultDto>().Produces(StatusCodes.Status401Unauthorized);
+
+        group.MapPost("/logout", async (HttpContext context, ISender sender) =>
+        {
+            if (SessionCookie.Read(context.Request) is { } sessionToken)
+                await sender.Send(new LogoutCommand(sessionToken));
+
+            SessionCookie.Delete(context);
+            return Results.NoContent();
+        }).Produces(StatusCodes.Status204NoContent);
+
+        // Ends the person's sessions in every other browser.
+        group.MapPost("/change-password", async (ChangePasswordBody body, ClaimsPrincipal user, HttpRequest request, ISender sender) =>
+        {
+            var command = new ChangePasswordCommand(
+                user.GetUserId(), body.CurrentPassword, body.NewPassword, SessionCookie.Read(request));
             var result = await sender.Send(command);
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).ReturnsNoContent().RequireAuthorization();
+    }
+
+    private static IResult SignedIn(HttpContext context, SessionDto session)
+    {
+        SessionCookie.Write(context, session.SessionToken, session.SessionExpiresAtUtc);
+        return Results.Ok(session.Login);
     }
 
     public record InvitationLookupBody(string Token);

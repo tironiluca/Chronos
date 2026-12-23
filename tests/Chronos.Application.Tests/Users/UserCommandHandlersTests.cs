@@ -23,8 +23,8 @@ public class RegisterUserCommandHandlerTests
 
     private Invitation Invite(DateTime expiresAtUtc)
     {
-        var invitation = new Invitation(Guid.NewGuid(), "luca@example.com", UserRole.Approver, InvitationToken.Hash(Token), expiresAtUtc);
-        _invitationRepository.GetByTokenHashAsync(InvitationToken.Hash(Token), Arg.Any<CancellationToken>()).Returns(invitation);
+        var invitation = new Invitation(Guid.NewGuid(), "luca@example.com", UserRole.Approver, SecretToken.Hash(Token), expiresAtUtc);
+        _invitationRepository.GetByTokenHashAsync(SecretToken.Hash(Token), Arg.Any<CancellationToken>()).Returns(invitation);
         return invitation;
     }
 
@@ -73,6 +73,8 @@ public class RegisterUserCommandHandlerTests
 
 public class LoginCommandHandlerTests
 {
+    private readonly IUserSessionRepository _sessionRepository = Substitute.For<IUserSessionRepository>();
+
     [Fact]
     public async Task Handle_WithCorrectCredentials_ReturnsTokenFromGenerator()
     {
@@ -84,13 +86,16 @@ public class LoginCommandHandlerTests
         var tokenGenerator = Substitute.For<IJwtTokenGenerator>();
         var expiresAt = DateTime.UtcNow.AddHours(1);
         tokenGenerator.Generate(user).Returns(new AuthTokenDto("jwt-token", expiresAt));
-        var handler = new LoginCommandHandler(userRepository, passwordHasher, tokenGenerator);
+        var handler = new LoginCommandHandler(userRepository, _sessionRepository, passwordHasher, tokenGenerator);
 
         var result = await handler.Handle(new LoginCommand("luca@example.com", "correct-password"), CancellationToken.None);
 
         result.IsSuccess.Should().BeTrue();
-        result.Value!.Token.Should().Be("jwt-token");
-        result.Value.Role.Should().Be("Approver");
+        result.Value!.Login.Token.Should().Be("jwt-token");
+        result.Value.Login.Role.Should().Be("Approver");
+        await _sessionRepository.Received(1).AddAsync(
+            Arg.Is<UserSession>(s => s.UserId == user.Id && s.TokenHash == SecretToken.Hash(result.Value.SessionToken)),
+            Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -102,12 +107,13 @@ public class LoginCommandHandlerTests
         var passwordHasher = Substitute.For<IPasswordHasher>();
         passwordHasher.Verify("stored-hash", "wrong-password").Returns(false);
         var tokenGenerator = Substitute.For<IJwtTokenGenerator>();
-        var handler = new LoginCommandHandler(userRepository, passwordHasher, tokenGenerator);
+        var handler = new LoginCommandHandler(userRepository, _sessionRepository, passwordHasher, tokenGenerator);
 
         var result = await handler.Handle(new LoginCommand("luca@example.com", "wrong-password"), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
         tokenGenerator.DidNotReceive().Generate(Arg.Any<User>());
+        await _sessionRepository.DidNotReceive().AddAsync(Arg.Any<UserSession>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -117,7 +123,7 @@ public class LoginCommandHandlerTests
         userRepository.GetByEmailAsync("ghost@example.com", Arg.Any<CancellationToken>()).Returns((User?)null);
         var passwordHasher = Substitute.For<IPasswordHasher>();
         var tokenGenerator = Substitute.For<IJwtTokenGenerator>();
-        var handler = new LoginCommandHandler(userRepository, passwordHasher, tokenGenerator);
+        var handler = new LoginCommandHandler(userRepository, _sessionRepository, passwordHasher, tokenGenerator);
 
         var result = await handler.Handle(new LoginCommand("ghost@example.com", "whatever"), CancellationToken.None);
 

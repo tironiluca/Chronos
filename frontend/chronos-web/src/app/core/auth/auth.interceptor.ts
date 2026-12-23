@@ -1,11 +1,17 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
-// Called before there is a session. Never sending them a token keeps a stale one out of the request,
-// and their 401 means a wrong password, not an ended session.
-const ANONYMOUS_URLS = ['/api/auth/login', '/api/auth/invitation', '/api/auth/register'];
+// These work without a token, or with the session cookie instead. Never sending them one keeps a
+// stale one out of the request, and their 401 isn't a reason to renew anything.
+const ANONYMOUS_URLS = [
+  '/api/auth/login',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/auth/invitation',
+  '/api/auth/register'
+];
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (ANONYMOUS_URLS.includes(req.url)) {
@@ -13,22 +19,18 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
 
   const authService = inject(AuthService);
-  const token = authService.isAuthenticated() ? authService.token() : null;
+  const send = (token: string | null) => next(token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req);
 
-  if (!token) {
-    return next(req);
-  }
-
-  return next(req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })).pipe(
-    catchError((error: unknown) => {
-      // A rejected token means the session is over (there's no refresh flow). Reacting to the 401
-      // is what ends it in an open tab: isAuthenticated is a computed, and the clock passing
-      // expiresAtUtc isn't a signal change that would re-evaluate it. The token comparison keeps a
-      // late 401 from a previous session from logging out the one that replaced it.
-      if (error instanceof HttpErrorResponse && error.status === 401 && authService.token() === token) {
-        authService.logout();
-      }
-      return throwError(() => error);
-    })
+  return authService.freshToken().pipe(
+    switchMap((token) =>
+      send(token).pipe(
+        catchError((error: unknown) => {
+          // Rejected although it looked valid: this computer's clock is behind, or the server has a
+          // new signing key. Once more with a new token; without one, the session is over.
+          const rejected = error instanceof HttpErrorResponse && error.status === 401;
+          return token && rejected ? authService.renew(token).pipe(switchMap(send)) : throwError(() => error);
+        })
+      )
+    )
   );
 };

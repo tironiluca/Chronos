@@ -4,9 +4,9 @@ using System.Text;
 
 namespace Chronos.Application.Users;
 
-// The secret in an invitation link. It is random and long enough that a fast hash is safe to store,
-// unlike a password.
-public static class InvitationToken
+// The secret in an invitation link or a session cookie. Only its hash is stored, and because it is
+// random and long, a fast hash is enough, unlike for a password.
+public static class SecretToken
 {
     public static string Create() => Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
 

@@ -16,6 +16,7 @@ public class ChronosDbContext : DbContext
     public DbSet<LeaveRequest> LeaveRequests => Set<LeaveRequest>();
     public DbSet<User> Users => Set<User>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
+    public DbSet<UserSession> UserSessions => Set<UserSession>();
     public DbSet<Right> Rights => Set<Right>();
     public DbSet<RoleRight> RoleRights => Set<RoleRight>();
     public DbSet<PasswordHistory> PasswordHistories => Set<PasswordHistory>();

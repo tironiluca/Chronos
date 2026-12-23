@@ -84,12 +84,12 @@ public class InvitationEndpointsTests : IClassFixture<WebApplicationFactory<Prog
     public async Task AnExpiredLink_CanNeitherBeLookedUpNorUsed()
     {
         var organizationId = await AuthTestHelper.CreateOrganizationAsync(_client);
-        var token = InvitationToken.Create();
+        var token = SecretToken.Create();
         using (var scope = _factory.Services.CreateScope())
         {
             var dbContext = scope.ServiceProvider.GetRequiredService<ChronosDbContext>();
             dbContext.Invitations.Add(new Invitation(
-                organizationId, "late@example.com", UserRole.Employee, InvitationToken.Hash(token), DateTime.UtcNow.AddMinutes(-1)));
+                organizationId, "late@example.com", UserRole.Employee, SecretToken.Hash(token), DateTime.UtcNow.AddMinutes(-1)));
             await dbContext.SaveChangesAsync();
         }
 
@@ -140,7 +140,7 @@ public class InvitationEndpointsTests : IClassFixture<WebApplicationFactory<Prog
 
         var json = await admin.GetStringAsync("/api/invitations");
 
-        json.Should().NotContain(invitation.Token).And.NotContain(InvitationToken.Hash(invitation.Token));
+        json.Should().NotContain(invitation.Token).And.NotContain(SecretToken.Hash(invitation.Token));
         JsonDocument.Parse(json).RootElement[0].GetProperty("expiresAtUtc").GetString().Should().EndWith("Z");
     }
 
