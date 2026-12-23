@@ -17,7 +17,6 @@ Nothing is decided yet. The candidates are under *Not started*.
   still takes a direct DB write (`Users.Role` = 2).
 - Dependencies are informational: rescheduling doesn't enforce them, and `GanttTaskDto` exposes only
   predecessor ids (no type/lag), so the UI can't display a dependency's type yet.
-- Kanban cards have no in-column order (moves append); no reordering within a column.
 
 ## Not started
 

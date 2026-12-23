@@ -18,7 +18,7 @@ export interface KanbanColumnDto {
   boardId: string;
   name: string;
   order: number;
-  cards: KanbanCardDto[];
+  cards: KanbanCardDto[]; // top to bottom
 }
 
 export interface BoardDetailDto {
@@ -60,5 +60,6 @@ export interface AssignKanbanCardUserPayload {
 }
 
 export interface MoveKanbanCardPayload {
-  targetColumnId: string;
+  targetColumnId: string; // can be the column it is in
+  beforeCardId: string | null; // the card it goes above; null = the bottom
 }

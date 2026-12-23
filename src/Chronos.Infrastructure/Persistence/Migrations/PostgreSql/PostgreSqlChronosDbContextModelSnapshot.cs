@@ -487,6 +487,9 @@ namespace Chronos.Infrastructure.Persistence.Migrations.PostgreSql
                                     b2.Property<Guid?>("GanttTaskId")
                                         .HasColumnType("uuid");
 
+                                    b2.Property<int>("Order")
+                                        .HasColumnType("integer");
+
                                     b2.Property<string>("Title")
                                         .IsRequired()
                                         .HasMaxLength(200)

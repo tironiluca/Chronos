@@ -153,15 +153,16 @@ creates a board (`ProjectId` optional — a board doesn't need to be linked to a
 seeded with the standard Kanban model (`To Do`/`In Progress`/`Done` columns, in that order) rather
 than starting empty — see `CreateBoardCommandHandler`;
 `GET /api/boards` lists the caller's org's boards by name; `GET /api/boards/{id}` returns one board with
-its columns and cards. `POST /api/boards/{id}/columns` adds a column; `POST
+its columns, and the cards of each from top to bottom. `POST /api/boards/{id}/columns` adds a column; `POST
 /api/boards/{id}/columns/{columnId}/cards` adds a card to it (`GanttTaskId` optional, an
 unvalidated plain cross-reference like `GanttTask.ParentTaskId` — mirroring a Kanban card against
 its originating Gantt task without duplicating schedule data); `PATCH
 /api/boards/{id}/columns/{columnId}/cards/{cardId}/assignee` (body `{ "userId": <guid-or-null> }`)
 assigns/unassigns a card, same pattern as task assignment; `PATCH
-/api/boards/{id}/columns/{columnId}/cards/{cardId}/column` (body `{ "targetColumnId": <guid> }`)
-moves a card to another column of the same board (appended — cards have no in-column order yet),
-via `Board.MoveCard`.
+/api/boards/{id}/columns/{columnId}/cards/{cardId}/column` (body `{ "targetColumnId": <guid>, "beforeCardId"?: <guid-or-null> }`)
+moves a card within the board, via `Board.MoveCard`: to another column or to another place in its own,
+above `beforeCardId`, or to the bottom without one. If that card has left the target column in the
+meantime, the move is refused.
 
 Renaming and deleting (same scoping, `204`/`400`; a name or title has 1 to 200 characters):
 - `PATCH /api/boards/{id}/name` and `PATCH /api/boards/{id}/columns/{columnId}/name` — `{ "name" }`.
@@ -182,8 +183,8 @@ an assignee picker over `GET /api/users/directory` (any org member; id/display n
 email/role lookup via `GET /api/users?email=` stays `AdminOnly`). A board can be linked
 to a project when created; a linked board links to that project's Gantt page, and new cards on it
 can be linked to one of the project's tasks (shown on the card). The page opens on the first board;
-`/boards?boardId=<id>` preselects another — the Gantt page's "Linked Kanban boards" list uses it. Cards move between columns by
-drag-and-drop (native HTML5) or a "Move to…" select on each card (keyboard-accessible).
+`/boards?boardId=<id>` preselects another — the Gantt page's "Linked Kanban boards" list uses it. Cards move between
+and within columns by drag-and-drop (native HTML5) or a "Move…" select on each card (keyboard-accessible).
 
 ## Leave
 

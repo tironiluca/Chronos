@@ -184,7 +184,7 @@ describe('KanbanBoardComponent', () => {
       const fixture = setup(createFakeBoardService(twoColumnBoard));
 
       const select: HTMLSelectElement = fixture.nativeElement.querySelector('select[aria-label="Move Task A"]');
-      expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual(['Move to…', 'Done']);
+      expect(Array.from(select.options).map((o) => o.textContent?.trim())).toEqual(['Move…', 'Done']);
     });
 
     it('hides the move picker on a single-column board', () => {
@@ -201,7 +201,7 @@ describe('KanbanBoardComponent', () => {
       select.value = 'col-2';
       select.dispatchEvent(new Event('change'));
 
-      expect(fakeBoardService.moveCard).toHaveBeenCalledWith('board-1', 'col-1', 'card-1', { targetColumnId: 'col-2' });
+      expect(fakeBoardService.moveCard).toHaveBeenCalledWith('board-1', 'col-1', 'card-1', { targetColumnId: 'col-2', beforeCardId: null });
       expect(fakeBoardService.reloadSpy).toHaveBeenCalled();
       expect(select.value).toBe('');
     });
@@ -221,7 +221,7 @@ describe('KanbanBoardComponent', () => {
 
       doneColumn.dispatchEvent(dragEvent('drop'));
 
-      expect(fakeBoardService.moveCard).toHaveBeenCalledWith('board-1', 'col-1', 'card-1', { targetColumnId: 'col-2' });
+      expect(fakeBoardService.moveCard).toHaveBeenCalledWith('board-1', 'col-1', 'card-1', { targetColumnId: 'col-2', beforeCardId: null });
     });
 
     it('does not accept a drop back onto the card\'s own column', () => {
@@ -237,6 +237,125 @@ describe('KanbanBoardComponent', () => {
 
       expect(over.defaultPrevented).toBe(false);
       expect(fakeBoardService.moveCard).not.toHaveBeenCalled();
+    });
+
+    // "To do" with A, B and C, 100 px high each, and "Done" with D.
+    const sortable: BoardDetailDto = {
+      ...board,
+      columns: [
+        { ...board.columns[0], cards: ['A', 'B', 'C'].map((title) => ({ ...board.columns[0].cards[0], id: title, title })) },
+        { ...board.columns[0], id: 'col-2', name: 'Done', order: 1, cards: [{ ...board.columns[0].cards[0], id: 'D', columnId: 'col-2', title: 'D' }] }
+      ]
+    };
+
+    function setupSortable() {
+      const fakeBoardService = createFakeBoardService(sortable);
+      const fixture = setup(fakeBoardService);
+      const columns = Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('.kanban-column'));
+      const card = (id: string) => fixture.nativeElement.querySelector(`[data-card-id="${id}"]`) as HTMLElement;
+      for (const column of columns)
+        column.querySelectorAll('.kanban-card').forEach((element, i) => {
+          element.getBoundingClientRect = () => ({ top: i * 100, height: 100 }) as DOMRect;
+        });
+      const drag = (id: string) => card(id).dispatchEvent(dragEvent('dragstart'));
+      const over = (column: number, clientY: number) => {
+        const event = Object.assign(dragEvent('dragover'), { clientY });
+        columns[column].dispatchEvent(event);
+        fixture.detectChanges();
+        return event.defaultPrevented;
+      };
+      const drop = (column: number) => columns[column].dispatchEvent(dragEvent('drop'));
+      return { fixture, fakeBoardService, columns, card, drag, over, drop };
+    }
+
+    it('drops a card above the one whose upper half it is over, showing a line there', () => {
+      const { fakeBoardService, columns, card, drag, over, drop } = setupSortable();
+      drag('C');
+
+      expect(over(0, 120)).toBe(true);
+      expect(card('B').classList).toContain('drop-before');
+      expect(card('C').classList).toContain('dragging');
+      expect(columns[0].classList).not.toContain('kanban-column-drop');
+      over(0, 40);
+      expect(card('B').classList).not.toContain('drop-before');
+      drop(0);
+
+      expect(fakeBoardService.moveCard.mock.calls).toEqual([['board-1', 'col-1', 'C', { targetColumnId: 'col-1', beforeCardId: 'A' }]]);
+    });
+
+    it('drops below the last card, and between the cards of another column', () => {
+      const { fakeBoardService, columns, drag, over, drop } = setupSortable();
+      drag('A');
+      expect(over(0, 260)).toBe(true);
+      expect(columns[0].querySelector('.kanban-cards')!.classList).toContain('drop-end');
+      drop(0);
+
+      drag('A');
+      expect(over(1, 10)).toBe(true);
+      expect(columns[1].classList).toContain('kanban-column-drop');
+      drop(1);
+
+      expect(fakeBoardService.moveCard.mock.calls.map((call) => call[3])).toEqual([
+        { targetColumnId: 'col-1', beforeCardId: null },
+        { targetColumnId: 'col-2', beforeCardId: 'D' }
+      ]);
+    });
+
+    it('does nothing where the card already is', () => {
+      const { fakeBoardService, drag, over, drop } = setupSortable();
+      drag('B');
+
+      expect(over(0, 120)).toBe(false); // above itself
+      expect(over(0, 220)).toBe(false); // above the next one
+      drop(0);
+
+      expect(fakeBoardService.moveCard).not.toHaveBeenCalled();
+    });
+
+    it('forgets the place when the pointer leaves the column, not when it moves over a card', () => {
+      const { columns, card, drag, over, fixture } = setupSortable();
+      const leave = (relatedTarget: Element | null) => {
+        columns[0].dispatchEvent(Object.assign(dragEvent('dragleave'), { relatedTarget }));
+        fixture.detectChanges();
+      };
+      drag('C');
+      over(0, 10);
+
+      leave(card('B'));
+      expect(card('A').classList).toContain('drop-before');
+      leave(document.body);
+      expect(card('A').classList).not.toContain('drop-before');
+
+      over(1, 10);
+      leave(columns[1]);
+      expect(card('D').classList).toContain('drop-before');
+    });
+
+    it('moves a card up, down and to the top without dragging, offering only what applies', () => {
+      const { fixture, fakeBoardService } = setupSortable();
+      const select = (title: string) => fixture.nativeElement.querySelector(`select[aria-label="Move ${title}"]`) as HTMLSelectElement;
+      const options = (title: string) => Array.from(select(title).options).map((o) => o.textContent!.trim());
+      const pick = (title: string, value: string) => {
+        select(title).value = value;
+        select(title).dispatchEvent(new Event('change'));
+      };
+      expect(['A', 'B', 'C'].map(options)).toEqual([
+        ['Move…', 'Down', 'Done'],
+        ['Move…', 'Up', 'Down', 'Done'],
+        ['Move…', 'To the top', 'Up', 'Done']
+      ]);
+
+      pick('A', 'down');
+      pick('B', 'down');
+      pick('C', 'up');
+      pick('C', 'top');
+
+      expect(fakeBoardService.moveCard.mock.calls.map((call) => [call[2], call[3].targetColumnId, call[3].beforeCardId])).toEqual([
+        ['A', 'col-1', 'C'],
+        ['B', 'col-1', null],
+        ['C', 'col-1', 'B'],
+        ['C', 'col-1', 'A']
+      ]);
     });
 
     it('surfaces the server error when a move fails', () => {

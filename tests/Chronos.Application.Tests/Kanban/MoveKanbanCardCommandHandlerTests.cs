@@ -1,5 +1,6 @@
 using Chronos.Application.Kanban;
 using Chronos.Application.Kanban.Commands.MoveKanbanCard;
+using Chronos.Application.Kanban.Queries.GetBoardById;
 using Chronos.Domain.Kanban;
 using FluentAssertions;
 using NSubstitute;
@@ -77,5 +78,22 @@ public class MoveKanbanCardCommandHandlerTests
         var result = await handler.Handle(new MoveKanbanCardCommand(_organizationId, board.Id, todo.Id, Guid.NewGuid(), done.Id), CancellationToken.None);
 
         result.IsSuccess.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Handle_AboveAnotherCard_ReordersTheColumn_AndTheBoardIsReadInThatOrder()
+    {
+        var board = CreateBoard();
+        var todo = board.AddColumn("To Do", 0);
+        var first = todo.AddCard("Order parts");
+        var last = todo.AddCard("Install PLC");
+        var handler = new MoveKanbanCardCommandHandler(_boardRepository);
+
+        var result = await handler.Handle(new MoveKanbanCardCommand(_organizationId, board.Id, todo.Id, last.Id, todo.Id, first.Id), CancellationToken.None);
+
+        result.IsSuccess.Should().BeTrue();
+        await _boardRepository.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        var read = await new GetBoardByIdQueryHandler(_boardRepository).Handle(new GetBoardByIdQuery(_organizationId, board.Id), CancellationToken.None);
+        read.Value!.Columns.Single().Cards.Select(c => c.Title).Should().Equal("Install PLC", "Order parts");
     }
 }

@@ -307,4 +307,35 @@ public class KanbanEndpointsTests : IClassFixture<WebApplicationFactory<Program>
         UseToken(owner);
         (await GetBoardAsync(boardId)).GetRawText().Should().Be(before);
     }
+
+    [Fact]
+    public async Task Cards_ComeInTheOrderTheyWereAdded_AndCanBeMovedAboveAnother()
+    {
+        UseToken(await AuthTestHelper.SeedAndLoginAsync(_factory, _client, await AuthTestHelper.CreateOrganizationAsync(_client), "board-sorter@example.com"));
+        var boardId = await CreateBoardAsync();
+        var todo = await CreateColumnAsync(boardId, "Backlog", 7);
+        var done = await CreateColumnAsync(boardId, "Shipped", 8);
+        var ids = new Dictionary<string, Guid>();
+        foreach (var title in new[] { "A", "B", "C", "D", "E", "F" })
+            ids[title] = await CreateCardAsync(boardId, todo, title);
+        async Task<string> TitlesAsync(Guid columnId) => string.Concat((await GetBoardAsync(boardId)).GetProperty("columns").EnumerateArray()
+            .Single(c => c.GetProperty("id").GetGuid() == columnId).GetProperty("cards").EnumerateArray().Select(c => c.GetProperty("title").GetString()));
+        Task<HttpResponseMessage> MoveAsync(string title, Guid from, Guid to, string? before) => _client.PatchAsJsonAsync(
+            $"/api/boards/{boardId}/columns/{from}/cards/{ids[title]}/column", new { TargetColumnId = to, BeforeCardId = before is null ? (Guid?)null : ids[before] });
+
+        (await TitlesAsync(todo)).Should().Be("ABCDEF");
+
+        (await MoveAsync("E", todo, todo, "A")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await MoveAsync("B", todo, todo, null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await TitlesAsync(todo)).Should().Be("EACDFB");
+
+        (await MoveAsync("C", todo, done, null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await MoveAsync("F", todo, done, "C")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await TitlesAsync(done)).Should().Be("FC");
+
+        var refused = await MoveAsync("A", todo, todo, "C"); // C is in the other column by now
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadFromJsonAsync<string>()).Should().Be($"Card '{ids["C"]}' was not found.");
+        (await TitlesAsync(todo)).Should().Be("EADB");
+    }
 }

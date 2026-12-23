@@ -3539,6 +3539,13 @@
           "targetColumnId": {
             "type": "string",
             "format": "uuid"
+          },
+          "beforeCardId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },

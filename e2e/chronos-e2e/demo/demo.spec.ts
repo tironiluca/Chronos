@@ -1,4 +1,5 @@
 import { expect, test as base } from '@playwright/test';
+import { dragAbove } from '../drag';
 
 // Fails on anything a visitor's console would show, and on any request that leaves the page: the demo
 // has no server to answer it.
@@ -106,6 +107,32 @@ test('a deleted task leaves its card without the link, and a deleted board opens
   await expect(page.locator('.board-title h2')).toHaveText('Operations');
   await expect(page.locator('.chip')).toHaveText(['Operations', 'Warehouse move']);
   await expect(page).not.toHaveURL(/boardId/);
+});
+
+test('cards are put in order by dragging, or with the list on the card', async ({ page, isMobile }) => {
+  await page.goto('demo/#/boards?boardId=brd-l3u');
+  const column = (name: string) => page.locator('.kanban-column').filter({ has: page.getByRole('heading', { name }) });
+  const titles = (name: string) => column(name).locator('.kanban-card-title');
+  const [parts, crane, checklist] = ['Order spare I/O modules', 'Book the crane for frame delivery', 'Write operator checklist'];
+  await expect(titles('To Do')).toHaveText([parts, crane, checklist]);
+  await expect(page.getByText('↳ Install PLC')).toBeVisible(); // the task names come later, and push the cards down
+
+  // Twice from the keyboard: the focus stays with the card.
+  const move = page.getByLabel(`Move ${checklist}`);
+  await move.focus();
+  await move.selectOption({ label: 'Up' });
+  await expect(titles('To Do')).toHaveText([parts, checklist, crane]);
+  await expect(move).toBeFocused();
+  await move.selectOption({ label: 'Up' });
+  await expect(titles('To Do')).toHaveText([checklist, parts, crane]);
+  if (isMobile) return; // a phone has no mouse to drag with
+
+  const card = (title: string) => page.locator('.kanban-card').filter({ has: page.getByText(title, { exact: true }) });
+  await dragAbove(page, card(crane), card(checklist));
+  await expect(titles('To Do')).toHaveText([crane, checklist, parts]);
+  await dragAbove(page, card(crane), card('Weld frame B'));
+  await expect(titles('To Do')).toHaveText([checklist, parts]);
+  await expect(titles('In Progress')).toHaveText(['Panel 2 wiring', crane, 'Weld frame B']);
 });
 
 test('an Admin completes a project and deletes another, whose board stays', async ({ page }) => {

@@ -117,6 +117,26 @@ describe('demo', () => {
     expect(before.columns[2].cards).toEqual([]);
   });
 
+  it('puts a moved card above another, like the API', () => {
+    const titles = () => call<BoardDetailDto>('ada', 'GET', '/api/boards/brd-l3u').body.columns.map((column) => column.cards.map((card) => card.id));
+    const [todo, doing] = call<BoardDetailDto>('ada', 'GET', '/api/boards/brd-l3u').body.columns;
+    const [a, b, c] = todo.cards.map((card) => card.id);
+    const [d, e] = doing.cards.map((card) => card.id);
+    const move = (card: string, targetColumnId: string, beforeCardId: string | null) =>
+      call('ada', 'PATCH', `/api/boards/brd-l3u/columns/${todo.id}/cards/${card}/column`, { targetColumnId, beforeCardId });
+
+    move(c, todo.id, a);
+    expect(titles()[0]).toEqual([c, a, b]);
+    move(c, todo.id, null);
+    expect(titles()[0]).toEqual([a, b, c]);
+    move(a, doing.id, e);
+    expect(titles().slice(0, 2)).toEqual([[b, c], [d, a, e]]);
+
+    expect(move(b, todo.id, a)).toEqual({ status: 400, body: `Card '${a}' was not found.` });
+    expect(move(b, todo.id, b).status).toBe(400);
+    expect(titles()[0]).toEqual([b, c]);
+  });
+
   it('renames and deletes like the API: a column when it is empty, a task without leaving references', () => {
     const board = () => call<BoardDetailDto>('ada', 'GET', '/api/boards/brd-l3u').body;
     const cards = () => board().columns.flatMap((column) => column.cards);

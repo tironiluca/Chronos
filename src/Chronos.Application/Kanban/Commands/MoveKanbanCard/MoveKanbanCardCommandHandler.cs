@@ -23,7 +23,7 @@ public class MoveKanbanCardCommandHandler : IRequestHandler<MoveKanbanCardComman
         {
             // A target column on another board is simply "not found" here: Board.MoveCard only
             // looks at its own columns, so cards can't leak across boards (or organizations).
-            board.MoveCard(request.CardId, request.ColumnId, request.TargetColumnId);
+            board.MoveCard(request.CardId, request.ColumnId, request.TargetColumnId, request.BeforeCardId);
         }
         catch (InvalidOperationException ex)
         {

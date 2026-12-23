@@ -29,8 +29,9 @@ week. Chips narrow the rows to the projects you pick.
 
 ## Boards
 
-A board starts with *To Do*, *In Progress* and *Done*, and takes more columns. Drag a card to another
-column or use its *Move to…* list. A card can have an assignee.
+A board starts with *To Do*, *In Progress* and *Done*, and takes more columns. Drag a card to
+another column, or up and down in its own; a line shows where it lands. The *Move…* list on the card does
+the same without dragging. A new card goes to the bottom. A card can have an assignee.
 
 The pencil next to a board, a column or a card renames or deletes it. A column has to be empty first; a
 board takes its cards with it. What is deleted is gone for the whole company, and can't be brought back.

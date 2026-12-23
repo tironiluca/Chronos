@@ -163,7 +163,7 @@ Things that cost time once and don't have to again.
   which drift across DST. `FrappeGanttRenderer` rounds both to the nearest local midnight.
 - Playwright vs this UI: below 1024 px the sticky top bar covers elements that
   `scrollIntoViewIfNeeded` scrolled to the top edge (scroll to top before pointer drags), and a Kanban card's centre is one of its
-  `<select>`s, so drag it by `.kanban-card-title`. Boards start with three default columns.
+  `<select>`s, so drag it by its title, and with two moves, as `dragAbove` in `drag.ts` does. Boards start with three default columns.
 - Vercel container services build with **the Dockerfile's own directory** as context, not the
   service `root`, hence `src/Dockerfile`.
 - *Application exited with code 139 (SIGSEGV)* on Vercel is usually an unhandled exception at startup,
