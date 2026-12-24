@@ -32,6 +32,9 @@ node .github/scripts/check-links.mjs              # relative links in Markdown
 
 ## Rules of thumb
 
+- Name a branch `type/short-description` for what it does ([CONTRIBUTING.md](CONTRIBUTING.md#making-a-change)),
+  also in place of a generated name such as `claude/…`, and before the pull request is opened: renaming the
+  branch later closes it.
 - Organization and user ids come from the token, never from the request. Another organization's id gets
   the same "was not found" as a missing one, and a test says so.
 - A model change: a migration for each of the three providers, and row-level security on a new table

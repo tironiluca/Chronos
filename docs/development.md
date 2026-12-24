@@ -93,7 +93,9 @@ and keeps Playwright's report when it fails.
 GitHub's CodeQL analysis and two more workflows run on pull requests: *Security* (known-vulnerable
 packages, secrets in the history) and *Pages* (builds this project's site and drives the demo in a
 browser, when something it is made of changed). *Scorecard* rates the repository's security practices
-on `main` and every week ([OpenSSF Scorecard](https://scorecard.dev), the README badge). Actions and
+on `main` and every week ([OpenSSF Scorecard](https://scorecard.dev), the README badge). *Branch name*
+checks that a pull request's branch is named `type/short-description`
+([CONTRIBUTING.md](../CONTRIBUTING.md#making-a-change)). Actions and
 base images are pinned to an exact commit or digest; Dependabot moves the pins.
 
 ## End-to-end tests
