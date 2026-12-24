@@ -2,8 +2,11 @@ using Chronos.Application.Common;
 using Chronos.Application.Kanban;
 using Chronos.Application.Projects;
 using Chronos.Application.Projects.Commands.ActivateProject;
+using Chronos.Application.Projects.Commands.CancelProject;
+using Chronos.Application.Projects.Commands.ChangeProjectStartDate;
 using Chronos.Application.Projects.Commands.CompleteProject;
 using Chronos.Application.Projects.Commands.DeleteProject;
+using Chronos.Application.Projects.Commands.PutProjectOnHold;
 using Chronos.Application.Projects.Commands.RenameProject;
 using Chronos.Application.Projects.Commands.ReopenProject;
 using Chronos.Domain.Kanban;
@@ -39,6 +42,15 @@ public class ProjectLifecycleTests
     private Task<Result> Complete(Guid organizationId) =>
         new CompleteProjectCommandHandler(_projectRepository).Handle(new CompleteProjectCommand(organizationId, _project.Id, End), CancellationToken.None);
 
+    private Task<Result> ChangeStart(Guid organizationId, DateOnly startDate) =>
+        new ChangeProjectStartDateCommandHandler(_projectRepository).Handle(new ChangeProjectStartDateCommand(organizationId, _project.Id, startDate), CancellationToken.None);
+
+    private Task<Result> Hold(Guid organizationId) =>
+        new PutProjectOnHoldCommandHandler(_projectRepository).Handle(new PutProjectOnHoldCommand(organizationId, _project.Id), CancellationToken.None);
+
+    private Task<Result> Cancel(Guid organizationId) =>
+        new CancelProjectCommandHandler(_projectRepository).Handle(new CancelProjectCommand(organizationId, _project.Id), CancellationToken.None);
+
     private Task<Result> Reopen(Guid organizationId) =>
         new ReopenProjectCommandHandler(_projectRepository).Handle(new ReopenProjectCommand(organizationId, _project.Id), CancellationToken.None);
 
@@ -72,7 +84,7 @@ public class ProjectLifecycleTests
         (await Complete(_organizationId)).Error.Should().Be("Only an Active project can be completed. Current status: Planned.");
         (await Activate(_organizationId)).IsSuccess.Should().BeTrue();
         (await Activate(_organizationId)).Error.Should().Be("Only a Planned project can be activated. Current status: Active.");
-        (await Reopen(_organizationId)).Error.Should().Be("Only a Completed project can be reopened. Current status: Active.");
+        (await Reopen(_organizationId)).Error.Should().Be("Only an OnHold, Completed or Cancelled project can be reopened. Current status: Active.");
         (await Complete(_organizationId)).IsSuccess.Should().BeTrue();
         _project.EndDate.Should().Be(End);
         (await Reopen(_organizationId)).IsSuccess.Should().BeTrue();
@@ -103,11 +115,42 @@ public class ProjectLifecycleTests
     {
         var intruder = Guid.NewGuid();
 
-        foreach (var result in new[] { await Rename(intruder, "Mine", "MINE"), await Activate(intruder), await Complete(intruder), await Reopen(intruder), await Delete(intruder) })
+        foreach (var result in new[] { await Rename(intruder, "Mine", "MINE"), await Activate(intruder), await Complete(intruder), await Reopen(intruder), await Hold(intruder), await Cancel(intruder), await ChangeStart(intruder, End), await Delete(intruder) })
             result.Error.Should().Be($"Project '{_project.Id}' was not found.");
 
-        (_project.Name, _project.Status).Should().Be(("Lien 3", ProjectStatus.Planned));
+        (_project.Name, _project.Status, _project.StartDate).Should().Be(("Lien 3", ProjectStatus.Planned, new DateOnly(2026, 1, 5)));
         _projectRepository.DidNotReceive().Remove(Arg.Any<Project>());
+        await _projectRepository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task HoldAndCancel_CanBeUndone_AndSayWhyNotOtherwise()
+    {
+        (await Hold(_organizationId)).Error.Should().Be("Only an Active project can be put on hold. Current status: Planned.");
+        await Activate(_organizationId);
+        (await Hold(_organizationId)).IsSuccess.Should().BeTrue();
+        _project.Status.Should().Be(ProjectStatus.OnHold);
+        (await Reopen(_organizationId)).IsSuccess.Should().BeTrue();
+        (await Cancel(_organizationId)).IsSuccess.Should().BeTrue();
+        _project.Status.Should().Be(ProjectStatus.Cancelled);
+        (await Cancel(_organizationId)).Error.Should().Be("Only a Planned, Active or OnHold project can be cancelled. Current status: Cancelled.");
+        (await Reopen(_organizationId)).IsSuccess.Should().BeTrue();
+
+        _project.Status.Should().Be(ProjectStatus.Active);
+        await _projectRepository.Received(5).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ChangeStartDate_IsSaved_UnlessTheProjectEndedBefore()
+    {
+        (await ChangeStart(_organizationId, new DateOnly(2026, 2, 1))).IsSuccess.Should().BeTrue();
+        await Activate(_organizationId);
+        await Complete(_organizationId);
+        _projectRepository.ClearReceivedCalls();
+
+        (await ChangeStart(_organizationId, End.AddDays(1))).Error.Should().Be("The project ended on 2026-03-31, so it cannot start on 2026-04-01.");
+
+        _project.StartDate.Should().Be(new DateOnly(2026, 2, 1));
         await _projectRepository.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

@@ -10,11 +10,16 @@ export interface GanttTaskDto {
   dependencies: string[]; // predecessor task ids
 }
 
+export type ProjectStatus = 'Planned' | 'Active' | 'OnHold' | 'Completed' | 'Cancelled';
+
+// The changes of status that take nothing but the click; completing one takes a date.
+export type ProjectAction = 'activate' | 'hold' | 'cancel' | 'reopen';
+
 export interface ProjectDto {
   id: string;
   name: string;
   code: string;
-  status: string; // Planned | Active | Completed
+  status: ProjectStatus;
   startDate: string; // ISO date
   endDate: string | null; // ISO date
   tasks: GanttTaskDto[];
@@ -31,6 +36,10 @@ export interface CreateProjectPayload {
 export interface RenameProjectPayload {
   name: string;
   code: string;
+}
+
+export interface ChangeProjectStartDatePayload {
+  startDate: string; // ISO date
 }
 
 export interface CompleteProjectPayload {

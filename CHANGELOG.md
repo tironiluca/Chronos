@@ -24,8 +24,8 @@ the same pull request as the change.
   (`Registration:AllowNewOrganizations`, [deployment.md](docs/deployment.md#vercel-and-supabase)).
 - A *Group leave* page with every company's leave, month by month, for people with the new group Admin
   permission ([deployment.md](docs/deployment.md#group-admins)). Each company still approves its own.
-- Projects can be renamed, started, completed and reopened, and an Admin can delete one
-  ([features.md](docs/features.md#projects)).
+- Projects can be renamed, given another start date, started, put on hold, completed, cancelled and
+  reopened, and an Admin can delete one ([features.md](docs/features.md#projects)).
 - Cards can be put in order within a column, by dragging or with the *Move…* list
   ([features.md](docs/features.md#boards)). Until now the server returned them in no particular order. On
   an existing board the first order is arbitrary, and stays as you set it from then on.

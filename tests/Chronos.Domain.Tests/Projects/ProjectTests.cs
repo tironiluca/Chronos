@@ -225,4 +225,78 @@ public class ProjectTests
         project.Invoking(p => p.Complete(new DateOnly(2026, 3, 31))).Should().Throw<InvalidOperationException>().WithMessage("*Current status: Planned.");
         project.Invoking(p => p.Reopen()).Should().Throw<InvalidOperationException>().WithMessage("*Current status: Planned.");
     }
+
+    [Fact]
+    public void ChangeStartDate_LeavesTheTasksWhereTheyAre()
+    {
+        var project = NewProject();
+        var task = project.AddTask("Install PLC", new DateOnly(2026, 1, 5), new DateOnly(2026, 1, 9));
+
+        project.ChangeStartDate(new DateOnly(2026, 2, 1));
+
+        project.StartDate.Should().Be(new DateOnly(2026, 2, 1));
+        task.StartDate.Should().Be(new DateOnly(2026, 1, 5));
+    }
+
+    [Fact]
+    public void ChangeStartDate_AfterItsEnd_ThrowsAndKeepsTheDate()
+    {
+        var project = NewProject();
+        project.Activate();
+        project.Complete(new DateOnly(2026, 3, 31));
+
+        project.Invoking(p => p.ChangeStartDate(new DateOnly(2026, 4, 1))).Should().Throw<InvalidOperationException>()
+            .WithMessage("The project ended on 2026-03-31, so it cannot start on 2026-04-01.");
+        project.StartDate.Should().Be(new DateOnly(2026, 1, 5));
+
+        project.ChangeStartDate(new DateOnly(2026, 3, 31));
+        project.StartDate.Should().Be(new DateOnly(2026, 3, 31));
+    }
+
+    private static Project ProjectThatIs(ProjectStatus status)
+    {
+        var project = NewProject();
+        if (status is ProjectStatus.Active or ProjectStatus.OnHold or ProjectStatus.Completed) project.Activate();
+        if (status is ProjectStatus.OnHold) project.PutOnHold();
+        if (status is ProjectStatus.Completed) project.Complete(new DateOnly(2026, 3, 31));
+        if (status is ProjectStatus.Cancelled) project.Cancel();
+        project.Status.Should().Be(status);
+        return project;
+    }
+
+    // Every status against every change: what isn't listed as allowed has to be refused, and change nothing.
+    [Theory]
+    [InlineData(ProjectStatus.Planned, "Activate Cancel")]
+    [InlineData(ProjectStatus.Active, "PutOnHold Complete Cancel")]
+    [InlineData(ProjectStatus.OnHold, "Cancel Reopen")]
+    [InlineData(ProjectStatus.Completed, "Reopen")]
+    [InlineData(ProjectStatus.Cancelled, "Reopen")]
+    public void Status_ChangesOnlyAsAllowed(ProjectStatus from, string allowed)
+    {
+        var changes = new Dictionary<string, (Action<Project> Change, ProjectStatus To)>
+        {
+            ["Activate"] = (p => p.Activate(), ProjectStatus.Active),
+            ["PutOnHold"] = (p => p.PutOnHold(), ProjectStatus.OnHold),
+            ["Complete"] = (p => p.Complete(new DateOnly(2026, 4, 30)), ProjectStatus.Completed),
+            ["Cancel"] = (p => p.Cancel(), ProjectStatus.Cancelled),
+            ["Reopen"] = (p => p.Reopen(), ProjectStatus.Active)
+        };
+
+        foreach (var (name, (change, to)) in changes)
+        {
+            var project = ProjectThatIs(from);
+            var end = project.EndDate;
+            if (allowed.Split(' ').Contains(name))
+            {
+                change(project);
+                project.Status.Should().Be(to, name);
+                project.EndDate.HasValue.Should().Be(to == ProjectStatus.Completed, name);
+            }
+            else
+            {
+                project.Invoking(change).Should().Throw<InvalidOperationException>(name).WithMessage($"*Current status: {from}.");
+                (project.Status, project.EndDate).Should().Be((from, end), name);
+            }
+        }
+    }
 }

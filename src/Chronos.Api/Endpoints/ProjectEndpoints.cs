@@ -4,12 +4,15 @@ using Chronos.Api.Security;
 using Chronos.Application.Projects.Commands.ActivateProject;
 using Chronos.Application.Projects.Commands.AddGanttTaskDependency;
 using Chronos.Application.Projects.Commands.AssignGanttTaskUser;
+using Chronos.Application.Projects.Commands.CancelProject;
+using Chronos.Application.Projects.Commands.ChangeProjectStartDate;
 using Chronos.Application.Projects.Commands.CompleteProject;
 using Chronos.Application.Projects.Commands.CreateGanttTask;
 using Chronos.Application.Projects.Commands.CreateProject;
 using Chronos.Application.Projects.Commands.DeleteGanttTask;
 using Chronos.Application.Projects.Commands.DeleteProject;
 using Chronos.Application.Projects.Commands.RemoveGanttTaskDependency;
+using Chronos.Application.Projects.Commands.PutProjectOnHold;
 using Chronos.Application.Projects.Commands.RenameGanttTask;
 using Chronos.Application.Projects.Commands.RenameProject;
 using Chronos.Application.Projects.Commands.ReopenProject;
@@ -60,16 +63,35 @@ public static class ProjectEndpoints
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).ReturnsNoContent();
 
-        // Planned -> Active -> Completed, and back to Active. The status informs: tasks can be edited in any.
+        group.MapPatch("/{projectId:guid}/start-date", async (Guid projectId, ChangeProjectStartDateBody body, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new ChangeProjectStartDateCommand(user.GetOrganizationId(), projectId, body.StartDate));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        // Planned -> Active -> Completed. Aside: Active -> OnHold, and Cancelled from anything not completed.
+        // Reopening takes all three back to Active. The status informs: tasks can be edited in any.
         group.MapPost("/{projectId:guid}/activate", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
         {
             var result = await sender.Send(new ActivateProjectCommand(user.GetOrganizationId(), projectId));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).ReturnsNoContent();
 
+        group.MapPost("/{projectId:guid}/hold", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new PutProjectOnHoldCommand(user.GetOrganizationId(), projectId));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
         group.MapPost("/{projectId:guid}/complete", async (Guid projectId, CompleteProjectBody body, ClaimsPrincipal user, ISender sender) =>
         {
             var result = await sender.Send(new CompleteProjectCommand(user.GetOrganizationId(), projectId, body.EndDate));
+            return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
+        }).ReturnsNoContent();
+
+        group.MapPost("/{projectId:guid}/cancel", async (Guid projectId, ClaimsPrincipal user, ISender sender) =>
+        {
+            var result = await sender.Send(new CancelProjectCommand(user.GetOrganizationId(), projectId));
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).ReturnsNoContent();
 
@@ -164,6 +186,7 @@ public static class ProjectEndpoints
 
     public record CreateProjectBody(string Name, string Code, DateOnly StartDate);
     public record RenameProjectBody(string Name, string Code);
+    public record ChangeProjectStartDateBody(DateOnly StartDate);
     public record CompleteProjectBody(DateOnly EndDate);
     public record CreateGanttTaskBody(string Name, DateOnly StartDate, DateOnly EndDate, Guid? ParentTaskId);
     public record AssignGanttTaskUserBody(Guid? UserId);

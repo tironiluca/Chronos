@@ -135,6 +135,21 @@ test('cards are put in order by dragging, or with the list on the card', async (
   await expect(titles('In Progress')).toHaveText(['Panel 2 wiring', crane, 'Weld frame B']);
 });
 
+test('a project can be put on hold, cancelled and given another start date', async ({ page }) => {
+  await page.goto('demo/#/projects/prj-l3u/gantt');
+  const status = page.locator('.page-subtitle .badge');
+  await page.getByRole('button', { name: 'Edit project' }).click();
+  for (const [button, shown] of [['Put on hold', 'On hold'], ['Resume project', 'Active'], ['Cancel project', 'Cancelled'], ['Reopen project', 'Active']]) {
+    await page.getByRole('button', { name: button }).click();
+    await expect(status).toHaveText(shown);
+  }
+
+  await page.getByLabel('Starts on').fill('2026-01-05');
+  await page.getByRole('button', { name: 'Save date' }).click();
+  await expect(page.locator('.page-subtitle')).toContainText(/starts (5 Jan|Jan 5),? 2026/);
+  await expect(page.getByRole('button', { name: 'Save date' })).toBeDisabled();
+});
+
 test('an Admin completes a project and deletes another, whose board stays', async ({ page }) => {
   await page.goto('demo/#/projects/prj-l3u/gantt');
   await page.getByRole('button', { name: 'Edit project' }).click();

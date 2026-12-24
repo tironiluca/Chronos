@@ -105,9 +105,12 @@ tasks inlined (each `GanttTaskDto` carries `Dependencies`, the predecessor task 
 
 Changing one (`204`/`400`, any member unless noted):
 - `PATCH /api/projects/{id}/name` — `{ "name", "code" }`, both required; the code has to be free.
-- `POST /api/projects/{id}/activate` (from `Planned`), `/complete` with `{ "endDate" }` (from `Active`,
-  not before the start) and `/reopen` (from `Completed`, clears the end date). The status informs: tasks
-  can be edited in any of them.
+- `PATCH /api/projects/{id}/start-date` — `{ "startDate" }`, not after the end date of a completed one.
+  Its tasks keep their dates.
+- `POST /api/projects/{id}/activate` (from `Planned`), `/hold` (from `Active`), `/complete` with
+  `{ "endDate" }` (from `Active`, not before the start), `/cancel` (from `Planned`, `Active` or `OnHold`)
+  and `/reopen` (from `OnHold`, `Completed` or `Cancelled`, always to `Active`; clears the end date). The
+  status informs: tasks can be edited in any of them.
 - `DELETE /api/projects/{id}` (`AdminOnly`) — with its tasks. Its boards stay with `projectId` null, and
   cards that point at one of its tasks stay with `ganttTaskId` null.
 

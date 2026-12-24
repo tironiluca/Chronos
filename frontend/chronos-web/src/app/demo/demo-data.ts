@@ -2,7 +2,7 @@ import { BoardDetailDto } from '../core/api/board.model';
 import { DepartmentDto } from '../core/api/department.model';
 import { InvitationDto } from '../core/api/invitation.model';
 import { GroupLeaveDto, LeaveRequestDto, LeaveStatus, LeaveType, OrganizationLeaveDto } from '../core/api/leave.model';
-import { GanttTaskDto, ProjectDto } from '../core/api/project.model';
+import { GanttTaskDto, ProjectDto, ProjectStatus } from '../core/api/project.model';
 import { UserDirectoryEntryDto } from '../core/api/user.model';
 import { UserRole } from '../core/auth/auth.model';
 import { isoDate, startOfIsoWeek } from '../features/projects/iso-week';
@@ -153,7 +153,7 @@ function project(
   id: string,
   name: string,
   code: string,
-  status: string,
+  status: ProjectStatus,
   startDate: string,
   endDate: string | null,
   tasks: Omit<GanttTaskDto, 'projectId'>[]
