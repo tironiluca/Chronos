@@ -10,6 +10,8 @@ the same pull request as the change.
 ## Unreleased
 
 ### Added
+- A check that a pull request's branch is named `type/short-description`
+  ([CONTRIBUTING.md](CONTRIBUTING.md#making-a-change)).
 - **[Website](https://tironiluca.github.io/Chronos/), [demo](https://tironiluca.github.io/Chronos/demo/)
   and [API reference](https://tironiluca.github.io/Chronos/api/)** on GitHub Pages. The demo is the real
   frontend on an invented company, with no server behind it ([demo.md](docs/demo.md)).
